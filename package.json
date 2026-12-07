@@ -5,9 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:emulators": "vite --mode emulators",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "emulators": "firebase emulators:start --project demo-loo-bets --import .emulator-data --export-on-exit",
+    "seed": "node --env-file-if-exists=.env scripts/seed-members.ts",
+    "seed:emulator": "node scripts/seed-members.ts --emulator",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-loo-bets-rules \"node --test 'tests/**/*.test.ts'\"",
+    "deploy": "npm run build && firebase deploy --only hosting,firestore"
   },
   "dependencies": {
     "firebase": "^13.4.0",

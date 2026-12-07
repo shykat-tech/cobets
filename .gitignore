@@ -27,6 +27,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!.env.emulators
 
 # Firebase
 .firebase/
@@ -34,3 +35,6 @@ firebase-debug.log*
 firestore-debug.log*
 ui-debug.log*
 *-service-account*.json
+
+# Emulator data saved between runs of npm run emulators
+.emulator-data/

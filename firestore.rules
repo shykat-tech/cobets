@@ -1,0 +1,146 @@
+rules_version = '2';
+
+// Loo Bets security rules. Tested in tests/rules.test.ts (npm run test:rules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- who you are ----------
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+    function memberPath() {
+      return /databases/$(database)/documents/members/$(request.auth.token.email.lower());
+    }
+    // Only Google accounts on the office allowlist (members/{email}) can read or write anything.
+    function isMember() {
+      return signedIn() && exists(memberPath());
+    }
+    function myId() {
+      return get(memberPath()).data.employeeId;
+    }
+    function roundData(roundId) {
+      return get(/databases/$(database)/documents/rounds/$(roundId)).data;
+    }
+
+    // ---------- allowlist: written only by the seed script (admin SDK bypasses rules) ----------
+    match /members/{email} {
+      // You may look up your own entry, so the app can tell a non-member "you're not on the list".
+      allow get: if signedIn() && request.auth.token.email.lower() == email;
+      allow list, write: if false;
+    }
+
+    // ---------- players/{employeeId}: opt-in switch, last seen, Google photo ----------
+    match /players/{employeeId} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && myId() == employeeId
+        && request.resource.data.keys().hasOnly(['optedIn', 'updatedAt', 'photoURL'])
+        && request.resource.data.updatedAt == request.time
+        && (!('optedIn' in request.resource.data) || request.resource.data.optedIn is bool)
+        && (!('photoURL' in request.resource.data) || validPhoto(request.resource.data.photoURL));
+      allow delete: if false;
+
+      function validPhoto(u) {
+        return u is string && u.size() < 2048 && u.matches('https://.+');
+      }
+    }
+
+    // ---------- rounds ----------
+    match /rounds/{roundId} {
+      allow read: if isMember();
+
+      // The host opens a round. createdAt is server time; the windows are computed from the
+      // client's server-clock estimate, so they are bounded here (join ≤ 15 min, play ≤ 120 min, plus slack).
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['hostId', 'refereeId', 'createdAt', 'joinEndsAt', 'playEndsAt'])
+        && request.resource.data.hostId == myId()
+        && request.resource.data.refereeId is string
+        && request.resource.data.refereeId.size() > 0
+        && request.resource.data.refereeId.size() <= 100
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.joinEndsAt is timestamp
+        && request.resource.data.playEndsAt is timestamp
+        && request.resource.data.joinEndsAt > request.time
+        && request.resource.data.joinEndsAt <= request.time + duration.value(17, 'm')
+        && request.resource.data.playEndsAt > request.resource.data.joinEndsAt
+        && request.resource.data.playEndsAt <= request.resource.data.joinEndsAt + duration.value(122, 'm');
+
+      // Only the host, and only: cancel, or close betting now (joinEndsAt := server time, earlier than before).
+      allow update: if isMember()
+        && resource.data.hostId == myId()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cancelled', 'joinEndsAt'])
+        && (!('cancelled' in request.resource.data) || request.resource.data.cancelled == true)
+        && (request.resource.data.joinEndsAt == resource.data.joinEndsAt
+          || (request.resource.data.joinEndsAt == request.time && request.time < resource.data.joinEndsAt));
+
+      allow delete: if false;
+
+      // ---------- trips: only this round's watcher, only after betting closes ----------
+      match /trips/{tripId} {
+        function isWatcher() {
+          let r = roundData(roundId);
+          return isMember() && r.refereeId == myId() && r.get('cancelled', false) != true;
+        }
+
+        // "Someone went in": between joinEndsAt and playEndsAt (the last moment a trip can start and count).
+        allow create: if isWatcher()
+          && request.resource.data.keys().hasOnly(['personId', 'washroom', 'inAt'])
+          && request.resource.data.personId is string
+          && request.resource.data.personId.size() > 0
+          && request.resource.data.personId.size() <= 100
+          && request.resource.data.washroom in [1, 2]
+          && request.resource.data.inAt == request.time
+          && request.time >= roundData(roundId).joinEndsAt
+          && request.time < roundData(roundId).playEndsAt;
+
+        // "Came out": set outAt once, to server time; nothing else changes.
+        allow update: if isWatcher()
+          && !('outAt' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt'])
+          && request.resource.data.outAt == request.time;
+
+        allow delete: if false;
+      }
+    }
+
+    // Trips are read with a collection-group query (all recent trips in one listener).
+    match /{path=**}/trips/{tripId} {
+      allow read: if isMember();
+    }
+
+    // ---------- bets/{roundId_userId}: one bet per player per round ----------
+    match /bets/{betId} {
+      allow read: if isMember();
+      allow create, update: if isMember() && validBet(betId, request.resource.data);
+      allow delete: if false;
+
+      function validBet(betId, b) {
+        let r = roundData(b.roundId);
+        return b.keys().hasOnly(['roundId', 'userId', 'pick', 'minutes', 'washroom', 'stake', 'at'])
+          && b.keys().hasAll(['roundId', 'userId', 'pick', 'minutes', 'washroom', 'stake', 'at'])
+          && b.roundId is string
+          && b.userId == myId()
+          && betId == b.roundId + '_' + b.userId
+          && b.at == request.time
+          // betting window, round still on
+          && request.time < r.joinEndsAt
+          && r.get('cancelled', false) != true
+          // the watcher can't bet; nobody bets on themselves
+          && r.refereeId != b.userId
+          && b.pick is string
+          && b.pick != b.userId
+          // only opted-in players can be picked (or 'nobody', which carries no time or washroom guess)
+          && (b.pick == 'nobody'
+            ? (b.minutes == 0 && b.washroom == null)
+            : (get(/databases/$(database)/documents/players/$(b.pick)).data.get('optedIn', false) == true
+              && b.minutes is number && b.minutes > 0 && b.minutes <= 90
+              && (b.washroom == null || b.washroom in [1, 2])))
+          && b.stake is number
+          && b.stake >= 5
+          && b.stake <= 10000;
+      }
+    }
+  }
+}
