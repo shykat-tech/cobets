@@ -1,0 +1,113 @@
+/* ---------- shell ---------- */
+.top { position: sticky; top: 0; z-index: 20; background: #1a1a1aee; backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.top-in { display: flex; align-items: center; gap: 16px; min-height: 64px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: var(--ink); text-decoration: none; }
+.logo { width: 34px; height: 34px; display: grid; place-items: center; background: var(--gold); border-radius: 10px; font-size: 18px; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; flex: 1; }
+.tabs a { position: relative; padding: 10px 14px; border-radius: 10px; color: var(--mute); text-decoration: none; font-weight: 700; white-space: nowrap; }
+.tabs a[aria-current='page'] { color: var(--ink); background: var(--card); }
+.tabs a:hover { color: var(--ink); }
+.dot { position: absolute; top: 8px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+.dot.live { background: var(--no); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+.me { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.page { padding-top: 28px; padding-bottom: 40px; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 32px; border-top: 1px solid var(--line); padding-top: 16px; }
+@media (max-width: 700px) {
+  .top-in { padding-block: 10px; }
+  .tabs { order: 3; flex-basis: 100%; }
+  .me { margin-left: auto; }
+}
+
+/* ---------- login ---------- */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: radial-gradient(800px 400px at 50% -10%, #2a2a2a, transparent); }
+.login-card { width: min(480px, 100%); display: grid; gap: 18px; padding: 28px; }
+.brand-lg { display: flex; align-items: center; gap: 12px; }
+.brand-lg .logo { width: 44px; height: 44px; font-size: 24px; border-radius: 12px; }
+.brand-lg h1 { font-size: 34px; }
+.login-doors .doors { grid-template-columns: 1fr 1fr; }
+.login-doors .door-panel { min-height: 150px; }
+.pick-row { display: flex; width: 100%; text-align: left; padding: 10px 12px; border: 0; background: transparent; border-radius: 10px; cursor: pointer; }
+.pick-row:hover, .pick-row:focus-visible { background: var(--card2); }
+
+/* ---------- game layout ---------- */
+.game-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .game-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.roundbar { display: grid; gap: 16px; position: relative; }
+.steps { display: flex; gap: 6px; flex-wrap: wrap; }
+.step { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: #1e1e1e; color: var(--dim); font-weight: 700; font-size: 13px; }
+.step i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #333; font-size: 12px; }
+.step.on { color: var(--ink); background: var(--card2); }
+.step.on i { background: var(--gold); color: var(--gold-ink); }
+.step.done i { background: var(--go); color: #04210f; }
+.rb-main { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px 32px; }
+.rb-big { font-size: clamp(44px, 9vw, 72px); font-weight: 700; line-height: 1; }
+.rb-meta { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 28px; }
+.rb-meta div { display: grid; }
+@media (max-width: 600px) { .rb-meta { grid-template-columns: repeat(2, auto); } }
+.cancel { position: absolute; top: 14px; right: 14px; }
+.cancel .btn { min-height: 36px; font-size: 13px; }
+@media (max-width: 600px) { .cancel { position: static; } }
+
+/* ---------- doors ---------- */
+.doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.door { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: grid; gap: 12px; transition: border-color .3s, box-shadow .3s; }
+.door.occ { border-color: #6b2020; box-shadow: 0 0 0 1px #6b2020, 0 18px 40px -20px #ef444466; }
+.door-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plate { font-weight: 800; }
+.lamp { font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 4px 10px; border-radius: 6px; }
+.lamp.go { background: var(--go-bg); color: var(--go); }
+.lamp.no { background: var(--no); color: #fff; animation: blink 1.6s infinite; }
+.door-panel { position: relative; min-height: 260px; border-radius: 12px 12px 4px 4px; background: linear-gradient(180deg, #303030, #262626); border: 1px solid #3a3a3a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px 12px; text-align: center; box-shadow: inset 0 0 0 10px #2a2a2a, inset 0 0 0 11px #383838; }
+.door.occ .door-panel { background: linear-gradient(180deg, #3a1d1d, #2a1818); }
+.handle { position: absolute; right: 18px; top: 52%; width: 8px; height: 30px; border-radius: 4px; background: #8a8a8a; box-shadow: 0 1px 0 #bbb inset; }
+.door-name { font-size: 18px; }
+.door-timer { font-size: clamp(30px, 5vw, 42px); font-weight: 700; color: #ffd6d6; }
+.door-wait { max-width: 18ch; }
+.door-icon { font-size: 52px; filter: grayscale(.2); }
+
+/* ---------- open round ---------- */
+.picker-btn { justify-content: flex-start; }
+.timeline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.tl-bar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; font-size: 12px; font-weight: 700; }
+.tl-bar i, .tl-bar b { display: grid; place-items: center; font-style: normal; overflow: hidden; white-space: nowrap; }
+.tl-bar i { background: #3a3108; color: var(--gold); }
+.tl-bar b { background: var(--no-bg); color: var(--no); }
+
+/* ---------- bet slip ---------- */
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 248px; overflow-y: auto; padding: 2px; }
+.pcard { display: grid; justify-items: center; gap: 6px; padding: 10px 4px; border-radius: 12px; border: 1px solid var(--line); background: #1e1e1e; cursor: pointer; font-size: 12px; font-weight: 700; }
+.pcard span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard:hover { border-color: #555; }
+.pcard.sel { border-color: var(--gold); background: #2b2709; box-shadow: 0 0 0 1px var(--gold); }
+.stepper { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 44px; gap: 8px; align-items: center; }
+.stepper .btn { padding: 0; font-size: 20px; }
+.steps-list { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.steps-list b { color: var(--ink); }
+
+/* ---------- result ---------- */
+.result { display: grid; gap: 16px; background: linear-gradient(135deg, #262626, #2b2709); }
+.result-main { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+
+/* ---------- leaderboard ---------- */
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; max-width: 720px; margin: 0 auto; width: 100%; }
+.pod { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 18px 10px; }
+.pod.p0 { padding-block: 26px; border-color: #5c4d0c; background: linear-gradient(180deg, #2f2a0d, var(--card)); }
+.pod-rank { font-size: 26px; }
+.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- players directory ---------- */
+.dir { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.dcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 22px 14px; display: grid; justify-items: center; gap: 6px; text-align: center; }
+.dcard .avatar { margin-bottom: 8px; }
+.dcard.off { opacity: .55; }
+.optin { gap: 16px; }
+.toggle { width: 56px; height: 32px; border-radius: 999px; border: 0; background: #444; position: relative; cursor: pointer; flex: none; transition: background .2s; }
+.toggle i { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.toggle.on { background: var(--go); }
+.toggle.on i { transform: translateX(24px); }
+
+.badge { justify-self: start; }
+.who b { white-space: nowrap; }
