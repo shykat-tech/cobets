@@ -37,6 +37,20 @@ switch on "Let people bet on me" (Players tab) can be picked. The app only keeps
    npm run deploy
    ```
 
+## Auto-deploy on push to main (GitHub Actions)
+
+`.github/workflows/deploy.yml` builds the app and runs the rules tests on every push and pull request.
+On a push to `main` it then deploys hosting, Firestore rules and indexes. If the tests fail, nothing is deployed.
+
+One-time setup:
+1. Push this repo to GitHub.
+2. Create a deploy key: Google Cloud console → IAM & Admin → Service accounts (project `cobets-71239`) →
+   Create service account (e.g. `github-deploy`) with the role **Firebase Admin** → Keys → Add key → JSON.
+3. GitHub → repo → Settings → Secrets and variables → Actions:
+   - **Secrets** tab: `FIREBASE_SERVICE_ACCOUNT` = the whole JSON file. Then delete the file from your computer.
+   - **Variables** tab: the six `VITE_FIREBASE_*` values from your `.env`.
+4. Push to `main` and watch the **Actions** tab. The site is at `https://cobets-71239.web.app`.
+
 ## Develop
 
 ```bash
