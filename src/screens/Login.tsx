@@ -22,7 +22,7 @@ export function Login() {
       <div className="login-card card">
         <div className="brand-lg">
           <span className="logo">🚻</span>
-          <h1>Loo Bets</h1>
+          <h1>CObets</h1>
         </div>
         {g.deniedEmail ? (
           <>
@@ -73,7 +73,7 @@ function Claim() {
       <div className="login-card card">
         <div className="brand-lg">
           <span className="logo">🚻</span>
-          <h1>Loo Bets</h1>
+          <h1>CObets</h1>
         </div>
         <h2>Welcome! Which one is you?</h2>
         <p className="muted">Pick your name from the office list. This links your Google account to it for good, so choose carefully.</p>

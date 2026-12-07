@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Loo Bets security rules. Tested in tests/rules.test.ts (npm run test:rules).
+// CObets security rules. Tested in tests/rules.test.ts (npm run test:rules).
 service cloud.firestore {
   match /databases/{database}/documents {
 

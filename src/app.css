@@ -114,3 +114,7 @@
 
 /* ---------- connection banner ---------- */
 .banner { padding: 8px 16px; text-align: center; font-weight: 700; font-size: 13px; background: var(--no-bg); color: #fecaca; border-bottom: 1px solid #5b2020; }
+
+/* ---------- splash while the saved sign-in is restored ---------- */
+.splash { display: grid; justify-items: center; gap: 14px; animation: splash-in .3s ease .15s both; }
+@keyframes splash-in { from { opacity: 0; } }

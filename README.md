@@ -1,4 +1,4 @@
-# Loo Bets
+# CObets
 
 COdesign's office washroom prediction game. React + Vite + TypeScript, Firebase (Google Auth, Firestore, Hosting).
 

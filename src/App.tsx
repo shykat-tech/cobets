@@ -30,6 +30,22 @@ function Shell() {
     return () => window.removeEventListener('hashchange', on)
   }, [])
   const banner = !g.online && <div className="banner" role="status">You’re offline. Showing the last data we had; changes won’t save until you reconnect.</div>
+  // While Firebase restores a saved sign-in (and looks up who you are), show a splash, not the login page.
+  if (g.authStatus === 'starting' || g.authStatus === 'checking')
+    return (
+      <>
+        {banner}
+        <div className="login" role="status" aria-label="Loading">
+          <div className="splash">
+            <div className="brand-lg">
+              <span className="logo">🚻</span>
+              <h1>CObets</h1>
+            </div>
+            <p className="muted small">Loading…</p>
+          </div>
+        </div>
+      </>
+    )
   if (!g.me)
     return (
       <>
@@ -44,7 +60,7 @@ function Shell() {
       <header className="top">
         <div className="wrap top-in">
           <a className="brand" href="#game">
-            <span className="logo">🚻</span> Loo Bets
+            <span className="logo">🚻</span> CObets
           </a>
           <nav className="tabs" aria-label="Sections">
             {TABS.map((t) => (
