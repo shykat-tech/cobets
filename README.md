@@ -24,15 +24,14 @@ switch on "Let people bet on me" (Players tab) can be picked. The app only keeps
    ```
 5. **Authorised domains.** Authentication → Settings → Authorized domains. `localhost` and
    `<project>.web.app` / `<project>.firebaseapp.com` are there by default; add any custom domain you use.
-6. **Add emails and seed the allowlist.** Add each person's Google email in `src/data/employees.ts`
-   (third item on each row), then:
-   ```bash
-   npx firebase login
-   gcloud auth application-default login   # or: export GOOGLE_APPLICATION_CREDENTIALS=path/to/service-account.json
-   npm run seed
-   ```
-   The script writes `members/{email}`, lists anyone skipped for having no email, and removes members no longer in the file.
-   Re-run it whenever the office list changes.
+6. **Who can play.** Any verified Google account on `@co.design` can sign in (checked in the app and in
+   `firestore.rules`; change `OFFICE_DOMAIN` in `src/lib/firebase.ts` and `officeAccount()` in the rules together).
+   The first time, each person picks their name from the office list ("Which one is you?"). That links their
+   account to the name for good, and a name can only be taken once.
+   *Optional:* put someone's email as the third item on their row in `src/data/employees.ts` to link them automatically.
+   `npm run seed` writes those links ahead of time and also fixes a wrong pick (or delete `members/{email}` and
+   `claims/{employeeId}` by hand in the Firestore console). It needs admin credentials:
+   `gcloud auth application-default login` or `GOOGLE_APPLICATION_CREDENTIALS=path/to/service-account.json`.
 7. **Deploy** rules, indexes and the site:
    ```bash
    npm run deploy
@@ -49,11 +48,9 @@ Or fully local, with no Firebase project (needs Java 11+ for the emulators):
 
 ```bash
 npm run emulators         # Auth + Firestore + Hosting emulators, UI on http://127.0.0.1:4000
-npm run seed:emulator     # seeds members/ from employees.ts (only rows with emails)
 npm run dev:emulators     # app talks to the emulators (.env.emulators)
 ```
-The Auth emulator shows a fake Google popup where you can type any email. Use one that's in `members/`.
-You can add members by hand in the emulator UI. Emulator data is saved to `.emulator-data/` on exit.
+The Auth emulator shows a fake Google popup where you can type any email; use one ending in `@co.design`. Emulator data is saved to `.emulator-data/` on exit.
 
 ```bash
 npm run test:rules        # Firestore rules tests (starts its own emulator)
@@ -63,7 +60,8 @@ npm run build             # type-check + production build
 ## Data model
 
 ```
-members/{email}               { employeeId, name, role, admin? }      allowlist, written by the seed script only
+members/{email}               { employeeId, claimedAt | name, role, admin? }   account → employee (first sign-in, or seed)
+claims/{employeeId}           { email }                                         makes each name claimable once
 players/{employeeId}          { optedIn, updatedAt, photoURL? }
 rounds/{roundId}              { hostId, refereeId, createdAt, joinEndsAt, playEndsAt, cancelled? }
 rounds/{roundId}/trips/{id}   { personId, washroom: 1|2, inAt, outAt? }
@@ -81,4 +79,4 @@ Trips are read with a single collection-group listener (recent trips across all 
 - `src/data/employees.ts`: office list and emails
 - `src/screens/*`: Login, Game (doors, bet slip, results), Leaderboard/Players/History
 - `firestore.rules`, `tests/rules.test.ts`: security rules and their tests
-- `scripts/seed-members.ts`: allowlist seed
+- `scripts/seed-members.ts`: optional pre-linking of emails to employees

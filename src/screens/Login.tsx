@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { PersonPicker, Who } from '../components/common'
+import { EMPLOYEES } from '../data/employees'
 import { useGame } from '../game/firebaseStore'
-import { firebaseConfigured } from '../lib/firebase'
+import { firebaseConfigured, OFFICE_DOMAIN } from '../lib/firebase'
 import { Doors } from './Doors'
 
 export function Login() {
@@ -14,6 +16,7 @@ export function Login() {
     setBusy(false)
   }
   const error = err ?? g.authError
+  if (g.authStatus === 'claiming') return <Claim />
   return (
     <div className="login">
       <div className="login-card card">
@@ -25,13 +28,14 @@ export function Login() {
           <>
             <h2>This game is only for COdesign team members</h2>
             <p className="muted">
-              <b style={{ color: 'var(--ink)' }}>{g.deniedEmail}</b> isn’t on the office list. Sign in with your COdesign Google
-              account, or ask the game admin to add you.
+              <b style={{ color: 'var(--ink)' }}>{g.deniedEmail}</b> isn’t a @{OFFICE_DOMAIN} account. Sign in with your COdesign Google
+              account instead.
             </p>
           </>
         ) : (
           <p className="muted">
-            COdesign’s office washroom prediction game. Bet on who goes first and how long they stay. Only people on the office list can play.
+            COdesign’s office washroom prediction game. Bet on who goes first and how long they stay. Sign in with your @{OFFICE_DOMAIN} Google
+            account.
           </p>
         )}
         <div className="login-doors" aria-hidden>
@@ -39,13 +43,63 @@ export function Login() {
         </div>
         {firebaseConfigured ? (
           <button className="btn primary block" onClick={go} disabled={busy || checking}>
-            <GoogleG /> {checking ? 'Checking the office list…' : g.deniedEmail ? 'Try another Google account' : 'Continue with Google'}
+            <GoogleG /> {checking ? 'Signing in…' : g.deniedEmail ? 'Try another Google account' : 'Continue with Google'}
           </button>
         ) : (
           <p className="small neg">Firebase isn’t set up yet. Copy .env.example to .env and fill in the web config.</p>
         )}
         {error && <p className="small neg">{error}</p>}
       </div>
+    </div>
+  )
+}
+
+/** First sign-in: link this Google account to a name on the office list (once). */
+function Claim() {
+  const g = useGame()
+  const [picking, setPicking] = useState(false)
+  const [pick, setPick] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const free = EMPLOYEES.filter((e) => !g.claimed.has(e.id))
+  const confirm = async () => {
+    if (!pick) return
+    setBusy(true)
+    setErr(await g.claim(pick))
+    setBusy(false)
+  }
+  return (
+    <div className="login">
+      <div className="login-card card">
+        <div className="brand-lg">
+          <span className="logo">🚻</span>
+          <h1>Loo Bets</h1>
+        </div>
+        <h2>Welcome! Which one is you?</h2>
+        <p className="muted">Pick your name from the office list. This links your Google account to it for good, so choose carefully.</p>
+        {pick ? (
+          <>
+            <div className="card" style={{ background: 'var(--card2)' }}>
+              <Who id={pick} sub={EMPLOYEES.find((e) => e.id === pick)?.role} size={48} />
+            </div>
+            <button className="btn gold block" onClick={confirm} disabled={busy}>Yes, that’s me</button>
+            <button className="btn ghost block" onClick={() => { setPick(null); setErr(null) }} disabled={busy}>Pick a different name</button>
+          </>
+        ) : (
+          <button className="btn primary block" onClick={() => setPicking(true)}>Find my name</button>
+        )}
+        {err && <p className="small neg">{err}</p>}
+        <button className="btn ghost small" onClick={() => void g.signOut()}>Use a different Google account</button>
+      </div>
+      {picking && (
+        <PersonPicker
+          title="Which one is you?"
+          people={free}
+          initialQuery={g.googleName?.split(/\s+/)[0] ?? ''}
+          onClose={() => setPicking(false)}
+          onPick={(id) => { setPick(id); setPicking(false) }}
+        />
+      )}
     </div>
   )
 }

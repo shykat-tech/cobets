@@ -10,12 +10,19 @@ service cloud.firestore {
         && request.auth.token.email is string
         && request.auth.token.email_verified == true;
     }
-    function memberPath() {
-      return /databases/$(database)/documents/members/$(request.auth.token.email.lower());
+    function myEmail() {
+      return request.auth.token.email.lower();
     }
-    // Only Google accounts on the office allowlist (members/{email}) can read or write anything.
+    // Any verified Google account on the office domain. Keep in sync with OFFICE_DOMAIN in src/lib/firebase.ts.
+    function officeAccount() {
+      return signedIn() && myEmail().matches('.*@co[.]design');
+    }
+    function memberPath() {
+      return /databases/$(database)/documents/members/$(myEmail());
+    }
+    // An office account that has linked itself to an employee (members/{email}) can play.
     function isMember() {
-      return signedIn() && exists(memberPath());
+      return officeAccount() && exists(memberPath());
     }
     function myId() {
       return get(memberPath()).data.employeeId;
@@ -24,11 +31,33 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/rounds/$(roundId)).data;
     }
 
-    // ---------- allowlist: written only by the seed script (admin SDK bypasses rules) ----------
+    // ---------- identity: members/{email} → employeeId, claims/{employeeId} → email ----------
+    // On first sign-in an office account picks its name once; both docs are written in one batch,
+    // and claims/{employeeId} can only be created once, so nobody can take a name already linked.
+    // Fixing a wrong pick: delete both docs in the console (or re-run the seed script).
     match /members/{email} {
-      // You may look up your own entry, so the app can tell a non-member "you're not on the list".
-      allow get: if signedIn() && request.auth.token.email.lower() == email;
-      allow list, write: if false;
+      allow get: if signedIn() && myEmail() == email;
+      allow create: if officeAccount()
+        && myEmail() == email
+        && request.resource.data.keys().hasOnly(['employeeId', 'claimedAt'])
+        && request.resource.data.claimedAt == request.time
+        && validEmployeeId(request.resource.data.employeeId)
+        && getAfter(/databases/$(database)/documents/claims/$(request.resource.data.employeeId)).data.email == email;
+      allow list, update, delete: if false;
+    }
+
+    match /claims/{employeeId} {
+      allow read: if officeAccount();
+      allow create: if officeAccount()
+        && request.resource.data.keys().hasOnly(['email'])
+        && request.resource.data.email == myEmail()
+        && getAfter(memberPath()).data.employeeId == employeeId
+        && !exists(memberPath()); // you can't relink an account that already has a name
+      allow update, delete: if false;
+    }
+
+    function validEmployeeId(id) {
+      return id is string && id.matches('[a-z0-9]+(-[a-z0-9]+)*') && id.size() <= 60 && id != 'nobody';
     }
 
     // ---------- players/{employeeId}: opt-in switch, last seen, Google photo ----------

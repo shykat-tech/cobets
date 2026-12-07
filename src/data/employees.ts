@@ -1,8 +1,8 @@
 // COdesign office list (from the Quick Directory).
-// Each person's Google email is the sign-in allowlist: run `npm run seed` after editing to update Firestore members/.
-// TODO(emails): add a third item to each row with their Google account email, e.g.
-//   ['Shykat Raha', 'Software Engineer (Front-End)', 'name@example.com'],
-// People without an email can still be bet on, picked as watcher, etc., but can't sign in.
+// Any @co.design Google account can sign in; on first sign-in it picks its name from this list (once).
+// Optional: add someone's email as a third item to link them automatically (no picking), e.g.
+//   ['Shykat Raha', 'Software Engineer (Front-End)', 'shykat@co.design'],
+// The app links listed emails at sign-in; `npm run seed` does it ahead of time and can fix a wrong pick.
 export interface Employee {
   id: string
   name: string

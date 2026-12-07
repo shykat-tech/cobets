@@ -26,8 +26,13 @@ const app = initializeApp(firebaseConfigured ? config : { apiKey: 'missing', pro
 
 export const auth = getAuth(app)
 export const db = getFirestore(app)
+/** Only Google accounts on this domain can play. Keep in sync with officeAccount() in firestore.rules. */
+export const OFFICE_DOMAIN = 'co.design'
+export const isOfficeEmail = (email: string) => email.toLowerCase().endsWith('@' + OFFICE_DOMAIN)
+
 export const googleProvider = new GoogleAuthProvider()
-googleProvider.setCustomParameters({ prompt: 'select_account' })
+// hd = hint Google's account chooser towards office accounts (the real check is in the app and the rules)
+googleProvider.setCustomParameters({ prompt: 'select_account', hd: OFFICE_DOMAIN })
 
 if (useEmulators) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })

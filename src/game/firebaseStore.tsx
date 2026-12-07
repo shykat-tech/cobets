@@ -22,10 +22,12 @@ import {
   setDoc,
   Timestamp,
   updateDoc,
+  writeBatch,
   type DocumentData,
 } from 'firebase/firestore'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { auth, db, googleProvider } from '../lib/firebase'
+import { EMPLOYEES } from '../data/employees'
+import { auth, db, googleProvider, isOfficeEmail } from '../lib/firebase'
 import { phase } from './rules'
 import type { Bet, PlayerPrefs, Round, Trip, Washroom } from './types'
 
@@ -33,8 +35,8 @@ const MIN = 60000
 const LOAD_TIMEOUT = 10000
 const WRITE_TIMEOUT = 15000
 
-/** starting → signedOut | checking → in | denied */
-export type AuthStatus = 'starting' | 'signedOut' | 'checking' | 'in'
+/** starting → signedOut | checking → in, or claiming (first sign-in: pick who you are) → in */
+export type AuthStatus = 'starting' | 'signedOut' | 'checking' | 'claiming' | 'in'
 /** loading → ready, or slow (10 s without data) / error (listener failed) */
 export type DataStatus = 'loading' | 'slow' | 'ready' | 'error'
 
@@ -50,8 +52,13 @@ interface Store {
   activeRound: Round | undefined
   authStatus: AuthStatus
   authError: string | null
-  /** Set when a Google account that isn't on the office list tried to sign in. */
+  /** Set when a Google account outside the office domain tried to sign in. */
   deniedEmail: string | null
+  /** While claiming: the Google name (to pre-fill the search) and employee ids already taken by others. */
+  googleName: string | null
+  claimed: Set<string>
+  /** First sign-in only: link this Google account to an employee. Can't be changed later from the app. */
+  claim: (employeeId: string) => Result
   dataStatus: DataStatus
   dataError: string | null
   online: boolean
@@ -99,6 +106,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null)
   const [deniedEmail, setDeniedEmail] = useState<string | null>(null)
   const [me, setMe] = useState<string | null>(null)
+  const [googleName, setGoogleName] = useState<string | null>(null)
+  const [claimed, setClaimed] = useState<Set<string>>(() => new Set())
 
   const [players, setPlayers] = useState<Record<string, PlayerPrefs>>({})
   const [roundDocs, setRoundDocs] = useState<Omit<Round, 'trips'>[]>([])
@@ -125,7 +134,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  /* ---------- auth + office allowlist ---------- */
+  /* ---------- auth: any verified Google account on the office domain ---------- */
   useEffect(
     () =>
       onAuthStateChanged(auth, async (user) => {
@@ -137,32 +146,66 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setAuthStatus('checking')
         setAuthError(null)
         const email = (user.email ?? '').toLowerCase()
+        if (!user.emailVerified || !isOfficeEmail(email)) {
+          setDeniedEmail(email)
+          await fbSignOut(auth) // fires this listener again with user = null → signedOut
+          return
+        }
+        setDeniedEmail(null)
         try {
+          // members/{email} links the Google account to an employee id
           const member = await withTimeout(getDoc(doc(db, 'members', email)), LOAD_TIMEOUT, 'timeout')
-          if (!member.exists() || !user.emailVerified) {
-            setDeniedEmail(email)
-            await fbSignOut(auth) // fires this listener again with user = null → signedOut
+          let employeeId = member.exists() ? (member.get('employeeId') as string) : null
+          // email already listed in employees.ts → link it automatically
+          const listed = EMPLOYEES.find((e) => e.email?.trim().toLowerCase() === email)
+          if (!employeeId && listed && !(await getDoc(doc(db, 'claims', listed.id))).exists()) {
+            await withTimeout(claimWrite(email, listed.id), WRITE_TIMEOUT, 'timeout')
+            employeeId = listed.id
+          }
+          if (!employeeId) {
+            setGoogleName(user.displayName)
+            setAuthStatus('claiming')
             return
           }
-          const employeeId = member.get('employeeId') as string
-          setDeniedEmail(null)
-          setMe(employeeId)
-          setAuthStatus('in')
-          void touchPlayer(employeeId, user.photoURL)
+          enter(employeeId, user.photoURL)
         } catch (e) {
           const code = e instanceof FirebaseError ? e.code : ''
           setAuthError(
             code === 'timeout' || code === 'unavailable'
-              ? 'Couldn’t reach the game database to check the office list. Check your connection; if it keeps happening, make sure Firestore is created in the Firebase project.'
-              : errorText(e, 'Couldn’t check the office list. Please try again.'),
+              ? 'Couldn’t reach the game database. Check your connection; if it keeps happening, make sure Firestore is created in the Firebase project.'
+              : errorText(e, 'The game database refused access. Make sure the latest rules are deployed.'),
           )
-          console.error('Office list check failed', e)
+          console.error('Sign-in check failed', e)
           await fbSignOut(auth)
         }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
+
+  function enter(employeeId: string, photoURL: string | null) {
+    setMe(employeeId)
+    setAuthStatus('in')
+    void touchPlayer(employeeId, photoURL)
+  }
+
+  /** members/{email} + claims/{employeeId} in one batch: the rules make each employee claimable only once. */
+  function claimWrite(email: string, employeeId: string) {
+    const b = writeBatch(db)
+    b.set(doc(db, 'members', email), { employeeId, claimedAt: serverTimestamp() })
+    b.set(doc(db, 'claims', employeeId), { email })
+    return b.commit()
+  }
+
+  // while picking who you are, show which names are already taken
+  useEffect(() => {
+    if (authStatus !== 'claiming') return
+    return onSnapshot(
+      collection(db, 'claims'),
+      (s) => setClaimed(new Set(s.docs.map((d) => d.id))),
+      (e) => console.error('claims listener', e),
+    )
+  }, [authStatus])
 
   /**
    * Stamp players/{me}.updatedAt (and the Google photo) with server time, then read it back
@@ -274,6 +317,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
     authStatus,
     authError,
     deniedEmail,
+    googleName,
+    claimed,
+    claim: async (employeeId) => {
+      const user = auth.currentUser
+      if (!user || authStatus !== 'claiming') return 'Not signed in.'
+      try {
+        await withTimeout(claimWrite(user.email!.toLowerCase(), employeeId), WRITE_TIMEOUT, 'timeout')
+        enter(employeeId, user.photoURL)
+        return null
+      } catch (e) {
+        return errorText(e, 'Someone has already claimed that name. If it’s really you, ask the game admin to fix it.')
+      }
+    },
     dataStatus,
     dataError,
     online,

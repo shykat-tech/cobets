@@ -77,14 +77,16 @@ export function PersonPicker({
   onPick,
   onClose,
   extra,
+  initialQuery = '',
 }: {
   title: string
   people?: Employee[]
   onPick: (id: string) => void
   onClose: () => void
   extra?: ReactNode
+  initialQuery?: string
 }) {
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(initialQuery)
   const list = useMemo(() => people.filter((e) => e.name.toLowerCase().includes(q.toLowerCase())), [people, q])
   return (
     <Modal

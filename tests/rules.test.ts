@@ -18,6 +18,7 @@ import {
   setLogLevel,
   Timestamp,
   updateDoc,
+  writeBatch,
   type Firestore,
 } from 'firebase/firestore'
 import { readFileSync } from 'node:fs'
@@ -33,14 +34,15 @@ let env: RulesTestEnvironment
 
 // alice, bob, carol: players. dave: watcher of every seeded round. eve: member who isn't opted in.
 const PEOPLE = ['alice', 'bob', 'carol', 'dave', 'eve']
-const email = (id: string) => `${id}@codesign.test`
+const email = (id: string) => `${id}@co.design`
 
 function as(id: string, opts: { verified?: boolean; email?: string } = {}): Firestore {
   return env
     .authenticatedContext('uid-' + id, { email: opts.email ?? email(id), email_verified: opts.verified ?? true })
     .firestore() as unknown as Firestore
 }
-const outsider = () => as('mallory') // signed in with Google, but not on the members list
+const outsider = () => as('mallory', { email: 'mallory@gmail.com' }) // Google account outside the office domain
+const newcomer = () => as('frank') // office account that hasn't picked its name yet
 
 const ts = (offsetMs: number) => Timestamp.fromMillis(Date.now() + offsetMs)
 const bet = (userId: string, over: Record<string, unknown> = {}, roundId = ROUND) => ({
@@ -80,6 +82,7 @@ beforeEach(async () => {
     const db = ctx.firestore() as unknown as Firestore
     for (const id of PEOPLE) {
       await setDoc(doc(db, 'members', email(id)), { employeeId: id, name: id, role: 'Tester' })
+      await setDoc(doc(db, 'claims', id), { email: email(id) })
       await setDoc(doc(db, 'players', id), { optedIn: id !== 'eve', updatedAt: Timestamp.now() })
     }
     const round = (joinEndsAt: Timestamp, playEndsAt: Timestamp, extra = {}) => ({
@@ -98,8 +101,8 @@ beforeEach(async () => {
   })
 })
 
-describe('allowlist', () => {
-  test('a non-member Google account cannot read or write anything', async () => {
+describe('office accounts', () => {
+  test('a Google account outside @co.design cannot read or write anything', async () => {
     const db = outsider()
     await assertFails(getDoc(doc(db, 'rounds', ROUND)))
     await assertFails(getDocs(collection(db, 'players')))
@@ -121,15 +124,66 @@ describe('allowlist', () => {
   })
 
   test('email matching ignores case', async () => {
-    await assertSucceeds(getDoc(doc(as('alice', { email: 'Alice@CODesign.test' }), 'rounds', ROUND)))
+    await assertSucceeds(getDoc(doc(as('alice', { email: 'Alice@CO.Design' }), 'rounds', ROUND)))
   })
 
-  test('you can look up only your own member entry; nobody can write the list', async () => {
+  test('lookalike domains are not the office', async () => {
+    await assertFails(getDoc(doc(as('alice', { email: 'alice@co.design.evil.com' }), 'rounds', ROUND)))
+    await assertFails(getDoc(doc(as('alice', { email: 'alice@notco.design' }), 'rounds', ROUND)))
+  })
+
+  test('you can look up only your own member entry', async () => {
     await assertSucceeds(getDoc(doc(as('alice'), 'members', email('alice'))))
-    await assertSucceeds(getDoc(doc(outsider(), 'members', email('mallory')))) // lets the app say "not on the list"
+    await assertSucceeds(getDoc(doc(newcomer(), 'members', email('frank')))) // missing → app asks "which one is you?"
     await assertFails(getDoc(doc(as('alice'), 'members', email('bob'))))
     await assertFails(getDocs(collection(as('alice'), 'members')))
-    await assertFails(setDoc(doc(as('alice'), 'members', email('mallory')), { employeeId: 'mallory' }))
+  })
+})
+
+describe('claiming your name (first sign-in)', () => {
+  const claim = (db: Firestore, who: string, employeeId: string) => {
+    const b = writeBatch(db)
+    b.set(doc(db, 'members', who), { employeeId, claimedAt: serverTimestamp() })
+    b.set(doc(db, 'claims', employeeId), { email: who })
+    return b.commit()
+  }
+
+  test('an office account without a name can see claims but not play yet', async () => {
+    await assertSucceeds(getDocs(collection(newcomer(), 'claims')))
+    await assertFails(getDoc(doc(newcomer(), 'rounds', ROUND)))
+  })
+
+  test('an office account claims a free name, then plays as it', async () => {
+    const db = newcomer()
+    await assertSucceeds(claim(db, email('frank'), 'frank-new'))
+    await assertSucceeds(getDoc(doc(db, 'rounds', ROUND)))
+    await assertSucceeds(setDoc(doc(db, 'players', 'frank-new'), { optedIn: true, updatedAt: serverTimestamp() }))
+  })
+
+  test('a name already taken cannot be claimed', async () => {
+    await assertFails(claim(newcomer(), email('frank'), 'alice'))
+  })
+
+  test('you cannot pick a second name or change yours', async () => {
+    const db = newcomer()
+    await assertSucceeds(claim(db, email('frank'), 'frank-new'))
+    await assertFails(claim(db, email('frank'), 'other-name'))
+    await assertFails(setDoc(doc(db, 'members', email('frank')), { employeeId: 'other-name', claimedAt: serverTimestamp() }))
+    await assertFails(updateDoc(doc(as('alice'), 'members', email('alice')), { employeeId: 'bob' }))
+    await assertFails(deleteDoc(doc(as('alice'), 'claims', 'alice')))
+  })
+
+  test('both halves are required, for your own email only', async () => {
+    const db = newcomer()
+    await assertFails(setDoc(doc(db, 'members', email('frank')), { employeeId: 'frank-new', claimedAt: serverTimestamp() }))
+    await assertFails(setDoc(doc(db, 'claims', 'frank-new'), { email: email('frank') }))
+    await assertFails(claim(db, email('someone'), 'frank-new'))
+  })
+
+  test('outsiders and bad ids cannot claim', async () => {
+    await assertFails(claim(outsider(), 'mallory@gmail.com', 'mallory'))
+    await assertFails(claim(newcomer(), email('frank'), 'nobody'))
+    await assertFails(claim(newcomer(), email('frank'), 'Bad Id'))
   })
 })
 
