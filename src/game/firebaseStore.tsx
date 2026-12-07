@@ -150,7 +150,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
           setAuthStatus('in')
           void touchPlayer(employeeId, user.photoURL)
         } catch (e) {
-          setAuthError(errorText(e, 'Couldn’t check the office list. Please try again.'))
+          const code = e instanceof FirebaseError ? e.code : ''
+          setAuthError(
+            code === 'timeout' || code === 'unavailable'
+              ? 'Couldn’t reach the game database to check the office list. Check your connection; if it keeps happening, make sure Firestore is created in the Firebase project.'
+              : errorText(e, 'Couldn’t check the office list. Please try again.'),
+          )
+          console.error('Office list check failed', e)
           await fbSignOut(auth)
         }
       }),
