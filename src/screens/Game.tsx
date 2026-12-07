@@ -73,6 +73,7 @@ function OpenRound() {
       <button className="btn gold block" disabled={!ref || playing < 2 || busy} onClick={open}>
         Open round
       </button>
+      {!ref && playing >= 2 && <p className="small muted">Choose a watcher to open the round.</p>}
       {playing < 2 && (
         <p className="small neg">
           {playing} of 2 players so far. Signing in isn’t enough: at least 2 people need to turn on “in the game” on
