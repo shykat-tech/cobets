@@ -90,6 +90,8 @@ function errorText(e: unknown, denied: string): string {
   if (code === 'permission-denied') return denied
   if (code === 'timeout') return 'No reply from the server yet. Check your connection; it will save when you’re back online.'
   if (code === 'unavailable') return 'Can’t reach the server. Check your connection and try again.'
+  if (code === 'failed-precondition')
+    return 'The database is still building an index (takes a few minutes after a deploy). Reload in a minute.'
   return 'Something went wrong. Please try again.'
 }
 
@@ -231,7 +233,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!me) return
     const done = (k: string) => setLoaded((l) => (l[k] ? l : { ...l, [k]: true }))
-    const fail = (e: Error) => setDataError(errorText(e, 'You don’t have access to the game data.'))
+    const fail = (e: Error) => {
+      console.error('Game data listener failed', e)
+      setDataError(errorText(e, 'You don’t have access to the game data.'))
+    }
     const opts = { serverTimestamps: 'none' } as const
     const unsubs = [
       onSnapshot(
