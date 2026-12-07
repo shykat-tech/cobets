@@ -73,7 +73,12 @@ function OpenRound() {
       <button className="btn gold block" disabled={!ref || playing < 2 || busy} onClick={open}>
         Open round
       </button>
-      {playing < 2 && <p className="small neg">At least 2 people need to join as players (Players tab).</p>}
+      {playing < 2 && (
+        <p className="small neg">
+          {playing} of 2 players so far. Signing in isn’t enough: at least 2 people need to turn on “in the game” on
+          the <a href="#players" style={{ color: 'inherit' }}>Players tab</a>.
+        </p>
+      )}
       {err && <p className="small neg">{err}</p>}
       {picking && (
         <PersonPicker
