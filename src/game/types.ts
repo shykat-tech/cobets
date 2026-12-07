@@ -1,5 +1,5 @@
-// Data shapes. They mirror the Firestore collections we will create later:
-//   players/{employeeId}  rounds/{roundId}  bets/{roundId_userId}
+// Data shapes. Firestore collections (Timestamps become millis in the store):
+//   players/{employeeId}  rounds/{roundId}  rounds/{roundId}/trips/{id}  bets/{roundId_userId}
 export type Washroom = 1 | 2
 
 export interface Trip {
@@ -34,6 +34,7 @@ export interface Bet {
 
 export interface PlayerPrefs {
   optedIn: boolean // others may bet on me
+  photoURL?: string // Google profile photo, saved at sign-in
 }
 
 export type Phase = 'lobby' | 'live' | 'settled' | 'cancelled'

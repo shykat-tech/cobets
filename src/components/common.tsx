@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { byId, EMPLOYEES, initials, shortName, type Employee } from '../data/employees'
+import { useGame } from '../game/firebaseStore'
 
 const TINTS = ['#2f2f2f', '#2d3436', '#33302a', '#2b3330', '#332b31', '#2a2f38']
 
@@ -10,12 +11,22 @@ export function Avatar({ id, size = 40 }: { id: string; size?: number }) {
         ∅
       </span>
     )
+  return <PersonAvatar id={id} size={size} />
+}
+
+function PersonAvatar({ id, size }: { id: string; size: number }) {
+  const photo = useGame().players[id]?.photoURL
+  const [broken, setBroken] = useState<string | null>(null)
   const e = byId(id)
   const name = e?.name ?? '?'
   const tint = TINTS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % TINTS.length]
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.3, background: tint }} aria-hidden>
-      {initials(name)}
+      {photo && broken !== photo ? (
+        <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setBroken(photo)} />
+      ) : (
+        initials(name)
+      )}
     </span>
   )
 }

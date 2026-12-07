@@ -63,6 +63,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
 .chip[aria-pressed='true'] { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
 
 .avatar { border-radius: 50%; background: #333; color: #eee; display: grid; place-items: center; font-weight: 700; flex: none; letter-spacing: .02em; }
+.avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--card2); color: var(--mute); white-space: nowrap; }
 .badge.go { background: var(--go-bg); color: var(--go); }

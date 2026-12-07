@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Avatar, nameOf, Who } from '../components/common'
 import { EMPLOYEES, shortName } from '../data/employees'
 import { dateOf, mins, phase, settle, signedTaka, taka, timeOf } from '../game/rules'
-import { useGame } from '../game/store'
+import { useGame } from '../game/firebaseStore'
 
 function useAggregates() {
   const g = useGame()
@@ -99,6 +99,8 @@ export function Players() {
   const g = useGame()
   const { trips } = useAggregates()
   const [q, setQ] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
   const meOn = !!(g.me && g.players[g.me]?.optedIn)
   const list = EMPLOYEES.filter((e) => e.name.toLowerCase().includes(q.toLowerCase()))
   const count = EMPLOYEES.filter((e) => g.players[e.id]?.optedIn).length
@@ -115,8 +117,19 @@ export function Players() {
         <div>
           <h3>{meOn ? 'You’re in the game' : 'You’re not in the game yet'}</h3>
           <p className="muted small">{meOn ? 'Colleagues can bet on your washroom trips. Turn it off any time.' : 'Turn this on to let colleagues bet on your trips. You can still bet either way.'}</p>
+          {err && <p className="small neg">{err}</p>}
         </div>
-        <button className={'toggle' + (meOn ? ' on' : '')} role="switch" aria-checked={meOn} onClick={() => g.setOptIn(!meOn)}>
+        <button
+          className={'toggle' + (meOn ? ' on' : '')}
+          role="switch"
+          aria-checked={meOn}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            setErr(await g.setOptIn(!meOn))
+            setBusy(false)
+          }}
+        >
           <i />
         </button>
       </div>

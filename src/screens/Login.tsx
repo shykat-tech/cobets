@@ -1,11 +1,19 @@
 import { useState } from 'react'
-import { PersonPicker } from '../components/common'
-import { useGame } from '../game/store'
+import { useGame } from '../game/firebaseStore'
+import { firebaseConfigured } from '../lib/firebase'
 import { Doors } from './Doors'
 
 export function Login() {
-  const { signIn } = useGame()
-  const [picking, setPicking] = useState(false)
+  const g = useGame()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const checking = g.authStatus === 'starting' || g.authStatus === 'checking'
+  const go = async () => {
+    setBusy(true)
+    setErr(await g.signIn())
+    setBusy(false)
+  }
+  const error = err ?? g.authError
   return (
     <div className="login">
       <div className="login-card card">
@@ -13,26 +21,31 @@ export function Login() {
           <span className="logo">🚻</span>
           <h1>Loo Bets</h1>
         </div>
-        <p className="muted">
-          COdesign’s office washroom prediction game. Bet on who goes first and how long they stay. Only people on the office list can play.
-        </p>
+        {g.deniedEmail ? (
+          <>
+            <h2>This game is only for COdesign team members</h2>
+            <p className="muted">
+              <b style={{ color: 'var(--ink)' }}>{g.deniedEmail}</b> isn’t on the office list. Sign in with your COdesign Google
+              account, or ask the game admin to add you.
+            </p>
+          </>
+        ) : (
+          <p className="muted">
+            COdesign’s office washroom prediction game. Bet on who goes first and how long they stay. Only people on the office list can play.
+          </p>
+        )}
         <div className="login-doors" aria-hidden>
           <Doors preview />
         </div>
-        <button className="btn primary block" onClick={() => setPicking(true)}>
-          <GoogleG /> Continue with Google
-        </button>
-        <p className="small dim">
-          UI preview: Google sign-in is simulated. Pick who you are to try it. When Firebase is connected, only office Google accounts get in.
-        </p>
+        {firebaseConfigured ? (
+          <button className="btn primary block" onClick={go} disabled={busy || checking}>
+            <GoogleG /> {checking ? 'Checking the office list…' : g.deniedEmail ? 'Try another Google account' : 'Continue with Google'}
+          </button>
+        ) : (
+          <p className="small neg">Firebase isn’t set up yet. Copy .env.example to .env and fill in the web config.</p>
+        )}
+        {error && <p className="small neg">{error}</p>}
       </div>
-      {picking && (
-        <PersonPicker
-          title="Choose an account"
-          onClose={() => setPicking(false)}
-          onPick={(id) => signIn(id)}
-        />
-      )}
     </div>
   )
 }

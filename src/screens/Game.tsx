@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Avatar, nameOf, PersonPicker, Who } from '../components/common'
 import { EMPLOYEES, shortName } from '../data/employees'
 import { clock, firstTrip, mins, phase, settle, signedTaka, taka, timeOf } from '../game/rules'
-import { useGame } from '../game/store'
+import { useGame } from '../game/firebaseStore'
 import type { Round, Washroom } from '../game/types'
 import { Doors } from './Doors'
 
@@ -36,7 +36,15 @@ function OpenRound() {
   const [play, setPlay] = useState(30)
   const [ref, setRef] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
   const playing = EMPLOYEES.filter((e) => g.players[e.id]?.optedIn).length
+  const open = async () => {
+    if (!ref) return
+    setBusy(true)
+    setErr(await g.openRound({ joinMin: join, playMin: play, refereeId: ref }))
+    setBusy(false)
+  }
   return (
     <div className="card stack">
       <div>
@@ -62,10 +70,11 @@ function OpenRound() {
         <span className="tl-bar"><i style={{ flex: join }}>Betting</i><b style={{ flex: play }}>Watching</b></span>
         <span>+{join + play} min</span>
       </div>
-      <button className="btn gold block" disabled={!ref || playing < 2} onClick={() => ref && g.openRound({ joinMin: join, playMin: play, refereeId: ref })}>
+      <button className="btn gold block" disabled={!ref || playing < 2 || busy} onClick={open}>
         Open round
       </button>
       {playing < 2 && <p className="small neg">At least 2 people need to join as players (Players tab).</p>}
+      {err && <p className="small neg">{err}</p>}
       {picking && (
         <PersonPicker
           title="Who will watch the washrooms?"
@@ -92,6 +101,13 @@ function Seg<T extends number | string>({ value, set, opts, fmt }: { value: T; s
 /* ---------- live round header ---------- */
 function RoundBar({ round }: { round: Round }) {
   const g = useGame()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const act = async (fn: () => Promise<string | null>) => {
+    setBusy(true)
+    setErr(await fn())
+    setBusy(false)
+  }
   const ph = phase(round, g.now)
   const pot = g.bets.filter((b) => b.roundId === round.id).reduce((a, b) => a + b.stake, 0)
   const ft = firstTrip(round)
@@ -128,8 +144,9 @@ function RoundBar({ round }: { round: Round }) {
       </div>
       {g.me === round.hostId && (
         <div className="row cancel">
-          {ph === 'lobby' && <button className="btn small" onClick={() => g.closeBetting(round.id)}>Close betting now</button>}
-          <button className="btn ghost small" onClick={() => g.cancelRound(round.id)}>Cancel round</button>
+          {ph === 'lobby' && <button className="btn small" disabled={busy} onClick={() => act(() => g.closeBetting(round.id))}>Close betting now</button>}
+          <button className="btn ghost small" disabled={busy} onClick={() => act(() => g.cancelRound(round.id))}>Cancel round</button>
+          {err && <span className="small neg">{err}</span>}
         </div>
       )}
     </div>
@@ -180,15 +197,18 @@ function BetSlip({ round }: { round: Round }) {
   const [stake, setStake] = useState(mine?.stake ?? 20)
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
   const targets = useMemo(
     () => EMPLOYEES.filter((e) => g.players[e.id]?.optedIn && e.id !== g.me && e.id !== round.refereeId && e.name.toLowerCase().includes(q.toLowerCase())),
     [g.players, g.me, round.refereeId, q],
   )
-  const submit = () => {
+  const submit = async () => {
     if (!pick) return setMsg({ t: 'Pick someone first.', bad: true })
     if (pick !== 'nobody' && !(minutes > 0 && minutes <= 90)) return setMsg({ t: 'Time guess must be 0.5–90 min.', bad: true })
     if (!(stake >= 5 && stake <= 10000)) return setMsg({ t: 'Stake must be ৳5–৳10,000.', bad: true })
-    const err = g.placeBet({ roundId: round.id, pick, minutes: pick === 'nobody' ? 0 : minutes, washroom: pick === 'nobody' ? null : wr, stake })
+    setBusy(true)
+    const err = await g.placeBet({ roundId: round.id, pick, minutes: pick === 'nobody' ? 0 : minutes, washroom: pick === 'nobody' ? null : wr, stake })
+    setBusy(false)
     setMsg(err ? { t: err, bad: true } : { t: mine ? 'Bet updated.' : 'Bet placed. Good luck!' })
   }
   return (
@@ -241,7 +261,7 @@ function BetSlip({ round }: { round: Round }) {
           <input className="input mono" style={{ width: 110 }} type="number" min="5" step="5" value={stake} onChange={(e) => setStake(Number(e.target.value))} aria-label="Custom stake" />
         </div>
       </div>
-      <button className="btn gold block" onClick={submit}>
+      <button className="btn gold block" onClick={submit} disabled={busy}>
         {pick ? `${mine ? 'Update' : 'Bet'} ${taka(stake)} on ${pick === 'nobody' ? 'Nobody' : shortName(nameOf(pick))}` : 'Place bet'}
       </button>
       {msg && <p className={'small ' + (msg.bad ? 'neg' : 'pos')}>{msg.t}</p>}
