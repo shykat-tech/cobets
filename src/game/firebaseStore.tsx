@@ -282,7 +282,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return null
         if (code === 'auth/popup-blocked') return 'Your browser blocked the sign-in popup. Allow popups for this site and try again.'
         if (code === 'auth/unauthorized-domain') return 'This web address isn’t authorised for sign-in yet (add it in Firebase Auth settings).'
-        return 'Sign-in failed. Please try again.'
+        if (code === 'auth/configuration-not-found' || code === 'auth/operation-not-allowed')
+          return 'Google sign-in isn’t enabled for this Firebase project yet (Authentication → Sign-in method → Google).'
+        console.error('Sign-in failed', e)
+        return `Sign-in failed (${code || 'unknown error'}). Please try again.`
       }
     },
     signOut: async () => {
