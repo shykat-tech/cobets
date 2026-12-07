@@ -1,5 +1,8 @@
 // COdesign office list (from the Quick Directory).
-// When Firebase is connected, add each person's Google email here — only these emails can sign in and play.
+// Each person's Google email is the sign-in allowlist: run `npm run seed` after editing to update Firestore members/.
+// TODO(emails): add a third item to each row with their Google account email, e.g.
+//   ['Shykat Raha', 'Software Engineer (Front-End)', 'name@example.com'],
+// People without an email can still be bet on, picked as watcher, etc., but can't sign in.
 export interface Employee {
   id: string
   name: string
@@ -7,7 +10,7 @@ export interface Employee {
   email?: string
 }
 
-const raw: [string, string][] = [
+const raw: [name: string, role: string, email?: string][] = [
   ['Abu Eusha Talukder', 'Senior Designer'],
   ['Alfred Michael Bishwas', '3D & Motion Designer'],
   ['Amit Richard', 'Managing Director/CEO'],
@@ -42,7 +45,7 @@ const raw: [string, string][] = [
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
-export const EMPLOYEES: Employee[] = raw.map(([name, role]) => ({ id: slug(name), name, role }))
+export const EMPLOYEES: Employee[] = raw.map(([name, role, email]) => ({ id: slug(name), name, role, ...(email ? { email } : {}) }))
 
 export const byId = (id: string) => EMPLOYEES.find((e) => e.id === id)
 
