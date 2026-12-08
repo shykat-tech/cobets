@@ -56,11 +56,22 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
 
+      # Accepts the name used in the README, or the one `firebase init hosting:github` creates.
+      - name: Check deploy key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT_COBETS_71239 }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::No deploy key found. Add a repository secret named FIREBASE_SERVICE_ACCOUNT (Settings → Secrets and variables → Actions → Secrets tab → New repository secret) containing the service account JSON."
+            exit 1
+          fi
+
       - name: Authenticate to Google Cloud
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT_COBETS_71239 }}
 
       - name: Deploy to Firebase
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
