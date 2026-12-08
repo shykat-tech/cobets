@@ -1,9 +1,32 @@
 import { useState } from 'react'
+import { Ball, type BallState } from '../components/Ball'
 import { PersonPicker, Who } from '../components/common'
 import { EMPLOYEES } from '../data/employees'
 import { useGame } from '../game/firebaseStore'
 import { firebaseConfigured, OFFICE_DOMAIN } from '../lib/firebase'
-import { Doors } from './Doors'
+
+/** Splash shown while Firebase restores a saved sign-in. */
+export function LoginSplash() {
+  return (
+    <div className="lp" role="status" aria-label="Loading">
+      <div className="lp-splash">
+        <Ball state="think" size={120} />
+        <span className="brand">CObets</span>
+        <p className="lp-fine" style={{ color: 'var(--mute)' }}>Checking who’s at the door…</p>
+      </div>
+    </div>
+  )
+}
+
+/** Left half of the sign-in screens: the ball, big. */
+function BallScene({ state, showreel }: { state?: BallState; showreel?: boolean }) {
+  return (
+    <div className="lp-scene" aria-hidden>
+      <span className="brand"><Ball size={26} state="idle" /> CObets</span>
+      <Ball className="lp-ball" size={320} state={state} showreel={showreel} />
+    </div>
+  )
+}
 
 export function Login() {
   const g = useGame()
@@ -18,37 +41,35 @@ export function Login() {
   const error = err ?? g.authError
   if (g.authStatus === 'claiming') return <Claim />
   return (
-    <div className="login">
-      <div className="login-card card">
-        <div className="brand-lg">
-          <span className="logo">🚻</span>
-          <h1>CObets</h1>
-        </div>
-        {g.deniedEmail ? (
-          <>
-            <h2>This game is only for COdesign team members</h2>
-            <p className="muted">
-              <b style={{ color: 'var(--ink)' }}>{g.deniedEmail}</b> isn’t a @{OFFICE_DOMAIN} account. Sign in with your COdesign Google
-              account instead.
-            </p>
-          </>
-        ) : (
-          <p className="muted">
-            COdesign’s office washroom prediction game. Bet on who goes first and how long they stay. Sign in with your @{OFFICE_DOMAIN} Google
-            account.
-          </p>
-        )}
-        <div className="login-doors" aria-hidden>
-          <Doors preview />
-        </div>
-        {firebaseConfigured ? (
-          <button className="btn primary block" onClick={go} disabled={busy || checking}>
-            <GoogleG /> {checking ? 'Signing in…' : g.deniedEmail ? 'Try another Google account' : 'Continue with Google'}
-          </button>
-        ) : (
-          <p className="small neg">Firebase isn’t set up yet. Copy .env.example to .env and fill in the web config.</p>
-        )}
-        {error && <p className="small neg">{error}</p>}
+    <div className="lp">
+      <div className="lp-split">
+        <BallScene showreel={!g.deniedEmail} state={g.deniedEmail ? 'alert' : 'idle'} />
+        <main className="lp-card">
+          <span className="lp-tag">Staff loo only</span>
+          {g.deniedEmail ? (
+            <div className="lp-copy">
+              <h1>Whoa there, stranger.</h1>
+              <p>
+                <b>{g.deniedEmail}</b> isn’t a @{OFFICE_DOMAIN} account.
+              </p>
+            </div>
+          ) : (
+            <div className="lp-copy">
+              <h1>Who’s next?</h1>
+              <p>Bet on the office loo. He’s already watching.</p>
+            </div>
+          )}
+          {firebaseConfigured ? (
+            <button className="lp-btn" onClick={go} disabled={busy || checking}>
+              <span className="lp-g"><GoogleG /></span>
+              {checking ? 'Signing in…' : g.deniedEmail ? 'Try another account' : 'Continue with Google'}
+            </button>
+          ) : (
+            <p className="lp-err">Firebase isn’t set up yet. Copy .env.example to .env and fill in the web config.</p>
+          )}
+          {error && <p className="lp-err" role="alert">{error}</p>}
+          <p className="lp-fine">@{OFFICE_DOMAIN} accounts only. We only keep score.</p>
+        </main>
       </div>
     </div>
   )
@@ -69,27 +90,29 @@ function Claim() {
     setBusy(false)
   }
   return (
-    <div className="login">
-      <div className="login-card card">
-        <div className="brand-lg">
-          <span className="logo">🚻</span>
-          <h1>CObets</h1>
-        </div>
-        <h2>Welcome! Which one is you?</h2>
-        <p className="muted">Pick your name from the office list. This links your Google account to it for good, so choose carefully.</p>
-        {pick ? (
-          <>
-            <div className="card" style={{ background: 'var(--card2)' }}>
-              <Who id={pick} sub={EMPLOYEES.find((e) => e.id === pick)?.role} size={48} />
-            </div>
-            <button className="btn gold block" onClick={confirm} disabled={busy}>Yes, that’s me</button>
-            <button className="btn ghost block" onClick={() => { setPick(null); setErr(null) }} disabled={busy}>Pick a different name</button>
-          </>
-        ) : (
-          <button className="btn primary block" onClick={() => setPicking(true)}>Find my name</button>
-        )}
-        {err && <p className="small neg">{err}</p>}
-        <button className="btn ghost small" onClick={() => void g.signOut()}>Use a different Google account</button>
+    <div className="lp">
+      <div className="lp-split">
+        <BallScene state={pick ? 'wink' : 'glance'} />
+        <main className="lp-card">
+          <span className="lp-tag">New face</span>
+          <div className="lp-copy">
+            <h1>Which one are you?</h1>
+            <p>Pick your name once. It sticks for good.</p>
+          </div>
+          {pick ? (
+            <>
+              <div className="lp-picked">
+                <Who id={pick} sub={EMPLOYEES.find((e) => e.id === pick)?.role} size={48} />
+              </div>
+              <button className="lp-btn" onClick={confirm} disabled={busy}>{busy ? 'Saving…' : 'That’s me'}</button>
+              <button className="lp-btn ghost" onClick={() => { setPick(null); setErr(null) }} disabled={busy}>Pick another name</button>
+            </>
+          ) : (
+            <button className="lp-btn" onClick={() => setPicking(true)}>Find my name</button>
+          )}
+          {err && <p className="lp-err" role="alert">{err}</p>}
+          <button className="lp-link" onClick={() => void g.signOut()}>Use a different Google account</button>
+        </main>
       </div>
       {picking && (
         <PersonPicker

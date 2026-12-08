@@ -11,5 +11,5 @@ export const WASHROOMS: { n: Washroom; name: string; img: string }[] = [
 
 export const wrName = (w: number | null | undefined) => (w === 1 ? 'Left' : w === 2 ? 'Right' : 'Any')
 
-/** Everyone in the office can be bet on, unless they switched it off on the Players tab. */
-export const canBeBetOn = (players: Record<string, PlayerPrefs>, id: string) => players[id]?.optedIn !== false
+/** Has this person signed in to CObets at least once? (Every sign-in writes players/{id}.) Anyone can be bet on either way. */
+export const hasJoined = (players: Record<string, PlayerPrefs>, id: string) => !!players[id]

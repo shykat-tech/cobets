@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Ball } from './components/Ball'
 import { Avatar, nameOf } from './components/common'
 import { shortName } from './data/employees'
 import { phase } from './game/rules'
 import { GameProvider, useGame } from './game/firebaseStore'
 import './app.css'
 import { Game } from './screens/Game'
-import { Login } from './screens/Login'
+import { Login, LoginSplash } from './screens/Login'
 import { History, Leaderboard, Players } from './screens/Stats'
 
 const TABS = [
@@ -35,15 +36,7 @@ function Shell() {
     return (
       <>
         {banner}
-        <div className="login" role="status" aria-label="Loading">
-          <div className="splash">
-            <div className="brand-lg">
-              <span className="logo">🚻</span>
-              <h1>CObets</h1>
-            </div>
-            <p className="muted small">Loading…</p>
-          </div>
-        </div>
+        <LoginSplash />
       </>
     )
   if (!g.me)
@@ -54,26 +47,29 @@ function Shell() {
       </>
     )
   const live = g.activeRound && phase(g.activeRound, g.now)
+  // the logo reacts to the game: watching while bets are open, wide-eyed while someone is inside
+  const mood = !live ? 'idle' : live === 'lobby' ? 'glance' : g.activeRound!.trips.some((t) => !t.outAt) ? 'excited' : 'idle'
   return (
-    <>
+    <div className="shell">
       {banner}
       <header className="top">
         <div className="wrap top-in">
           <a className="brand" href="#game">
-            <span className="logo">🚻</span> CObets
+            <Ball size={30} state={mood} /> CObets
           </a>
           <nav className="tabs" aria-label="Sections">
             {TABS.map((t) => (
               <a key={t.k} href={'#' + t.k} aria-current={tab === t.k ? 'page' : undefined}>
+                <TabIcon k={t.k} />
                 {t.label}
-                {t.k === 'game' && live && <i className={'dot ' + live} />}
+                {t.k === 'game' && live && <i className={'dot ' + live} aria-label={live === 'live' ? 'Round live' : 'Betting open'} />}
               </a>
             ))}
           </nav>
           <div className="me">
-            <Avatar id={g.me} size={34} />
+            <Avatar id={g.me} size={40} />
             <span className="hide-sm">{shortName(nameOf(g.me))}</span>
-            <button className="btn ghost small" onClick={() => void g.signOut()}>Sign out</button>
+            <button className="btn danger" onClick={() => void g.signOut()}>Sign out</button>
           </div>
         </div>
       </header>
@@ -89,20 +85,33 @@ function Shell() {
           </>
         )}
       </main>
-      <footer className="wrap foot small dim">
-        <span>The app only keeps score; settle up in cash or cha.</span>
-      </footer>
-    </>
+      <footer className="wrap foot small muted">We only keep score. Settle up in cash or cha.</footer>
+    </div>
   )
+}
+
+/** Line icons for the tabs (shown on the phone bottom bar, and beside the label on desktop). */
+function TabIcon({ k }: { k: Tab }) {
+  const p = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+  if (k === 'game') return <svg {...p}><rect x="5" y="3" width="14" height="18" rx="2" /><circle cx="15" cy="12" r="1" fill="currentColor" /></svg>
+  if (k === 'leaderboard') return <svg {...p}><path d="M4 20V13h5v7M9 20V8h6v12M15 20v-9h5v9M3 20h18" /></svg>
+  if (k === 'players') return <svg {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><circle cx="17" cy="9" r="2.5" /><path d="M17.5 14.5c2 .4 3.4 2 4 4.5" /></svg>
+  return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
 }
 
 function Loading() {
   const g = useGame()
-  if (g.dataStatus === 'loading') return <div className="card empty">Loading the game…</div>
   return (
-    <div className="card empty stack" style={{ justifyItems: 'center' }}>
-      <p className="neg">{g.dataStatus === 'error' ? g.dataError : 'This is taking longer than usual. Check your connection.'}</p>
-      <button className="btn small" onClick={() => location.reload()}>Reload</button>
+    <div className="hero" style={{ display: 'grid', justifyItems: 'center', gap: 12, padding: '40px 20px' }} role="status">
+      <Ball state={g.dataStatus === 'loading' ? 'think' : 'alert'} size={110} />
+      {g.dataStatus === 'loading' ? (
+        <p className="muted">Loading the game…</p>
+      ) : (
+        <>
+          <p className="muted">{g.dataStatus === 'error' ? g.dataError : 'This is taking longer than usual. Check your connection.'}</p>
+          <button className="btn" onClick={() => location.reload()}>Reload</button>
+        </>
+      )}
     </div>
   )
 }

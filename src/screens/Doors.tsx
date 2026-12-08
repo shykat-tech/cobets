@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Avatar, nameOf, PersonPicker } from '../components/common'
 import { EMPLOYEES, shortName } from '../data/employees'
 import { useGame } from '../game/firebaseStore'
-import { canBeBetOn, WASHROOMS } from '../game/labels'
+import { WASHROOMS } from '../game/labels'
 import { clock, phase } from '../game/rules'
 import type { Round, Washroom } from '../game/types'
 
@@ -22,7 +22,7 @@ export function Doors({ round, preview }: { round?: Round; preview?: boolean }) 
   const inside = round ? round.trips.filter((t) => !t.outAt).map((t) => t.personId) : []
   // playEndsAt is the last moment someone can go in and count (the Firestore rules enforce it too)
   const canStart = !!round && g.now < round.playEndsAt
-  const targets = EMPLOYEES.filter((e) => canBeBetOn(g.players, e.id) && !inside.includes(e.id))
+  const targets = EMPLOYEES.filter((e) => !inside.includes(e.id))
   const pickingName = WASHROOMS.find((w) => w.n === picking)?.name.toLowerCase()
 
   return (
@@ -34,7 +34,7 @@ export function Doors({ round, preview }: { round?: Round; preview?: boolean }) 
           <div key={n} className={'door ' + (occ ? 'occ' : 'vac')}>
             <div className="door-top">
               <span className="plate">{name}</span>
-              <span className={'lamp ' + (occ ? 'no' : 'go')}>{occ ? '● BUSY' : '● FREE'}</span>
+              <span className={'lamp ' + (occ ? 'no' : 'go')}>{occ ? '● BUSY' : '○ FREE'}</span>
             </div>
             <div className="door-photo">
               <img src={img} alt={`${name} washroom door`} />
@@ -47,26 +47,26 @@ export function Doors({ round, preview }: { round?: Round; preview?: boolean }) 
                       <span className="mono door-timer">{clock(g.now - trip.inAt)}</span>
                     </div>
                   ) : (
-                    <span className="door-free">{ph === 'lobby' ? '🔒 Tracking starts when betting closes' : 'Nobody inside'}</span>
+                    <span className="door-free">{ph === 'lobby' ? 'Tracking starts when betting closes' : 'Nobody inside'}</span>
                   )}
                 </div>
               )}
             </div>
             {isRef && ph === 'live' && (
               occ ? (
-                <button className="btn go block" disabled={busy} onClick={() => act(() => g.tripOut(round!.id, trip.id))}>
-                  🚪 Came out
+                <button className="btn primary block" disabled={busy} onClick={() => act(() => g.tripOut(round!.id, trip.id))}>
+                  Came out ✓
                 </button>
               ) : (
-                <button className="btn no block" onClick={() => setPicking(n)} disabled={!targets.length || !canStart || busy}>
-                  🏃 Someone went in
+                <button className="btn go block" onClick={() => setPicking(n)} disabled={!targets.length || !canStart || busy}>
+                  Someone went in
                 </button>
               )
             )}
           </div>
         )
       })}
-      {err && <p className="small neg" style={{ gridColumn: '1 / -1' }}>{err}</p>}
+      {err && <p className="small lp-err" style={{ gridColumn: '1 / -1' }}>{err}</p>}
       {picking && round && (
         <PersonPicker
           title={`Who went into the ${pickingName} washroom?`}

@@ -65,7 +65,7 @@ service cloud.firestore {
       allow read: if isMember();
       allow create, update: if isMember()
         && myId() == employeeId
-        && request.resource.data.keys().hasOnly(['optedIn', 'updatedAt', 'photoURL'])
+        && request.resource.data.keys().hasOnly(['optedIn', 'updatedAt', 'photoURL'])  // optedIn: legacy field from the old sit-out switch, kept so old docs still merge
         && request.resource.data.updatedAt == request.time
         && (!('optedIn' in request.resource.data) || request.resource.data.optedIn is bool)
         && (!('photoURL' in request.resource.data) || validPhoto(request.resource.data.photoURL));
@@ -160,13 +160,10 @@ service cloud.firestore {
           && r.refereeId != b.userId
           && b.pick is string
           && b.pick != b.userId
-          // anyone in the office can be picked unless they switched "sitting out" on (optedIn == false);
-          // 'nobody' carries no time or washroom guess
+          // anyone in the office can be picked, signed in or not; 'nobody' carries no time or washroom guess
           && (b.pick == 'nobody'
             ? (b.minutes == 0 && b.washroom == null)
             : (validEmployeeId(b.pick)
-              && (!exists(/databases/$(database)/documents/players/$(b.pick))
-                || get(/databases/$(database)/documents/players/$(b.pick)).data.get('optedIn', true) != false)
               && b.minutes is number && b.minutes > 0 && b.minutes <= 90
               && (b.washroom == null || b.washroom in [1, 2])))
           && b.stake is number

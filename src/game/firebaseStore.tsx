@@ -64,7 +64,6 @@ interface Store {
   online: boolean
   signIn: () => Result
   signOut: () => Promise<void>
-  setOptIn: (on: boolean) => Result
   openRound: (o: { joinMin: number; playMin: number; refereeId: string }) => Result
   cancelRound: (roundId: string) => Result
   closeBetting: (roundId: string) => Result
@@ -245,7 +244,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           const p: Record<string, PlayerPrefs> = {}
           s.forEach((d) => {
             const x = d.data()
-            p[d.id] = { optedIn: x.optedIn !== false, ...(typeof x.photoURL === 'string' ? { photoURL: x.photoURL } : {}) }
+            p[d.id] = typeof x.photoURL === 'string' ? { photoURL: x.photoURL } : {}
           })
           setPlayers(p)
           done('players')
@@ -358,8 +357,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     signOut: async () => {
       await fbSignOut(auth)
     },
-    setOptIn: (on) =>
-      write(() => setDoc(doc(db, 'players', me!), { optedIn: on, updatedAt: serverTimestamp() }, { merge: true }), 'Couldn’t save your setting.'),
     openRound: ({ joinMin, playMin, refereeId }) => {
       if (activeRound) return Promise.resolve('A round is already running.')
       const t = serverNow()
