@@ -16,9 +16,9 @@ function frame(blink: boolean, dot: string | undefined, big: boolean) {
   const r = big ? 6 : 4.75
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
-    `<circle cx="16" cy="16" r="14.25" fill="#1f2022" stroke="#dcd6cf" stroke-width="1.5"/>` +
-    `<g fill="#f4f1ec">${eye(10.4, 15)}${eye(17.4, 14.5)}</g>` +
-    (dot ? `<circle cx="25.5" cy="6.5" r="${r}" fill="${dot}" stroke="#dcd6cf" stroke-width="1.5"/>` : '') +
+    `<circle cx="16" cy="16" r="14.25" fill="#f4f1ec" stroke="#1f2022" stroke-width="1.5"/>` +
+    `<g fill="#1f2022">${eye(10.4, 15)}${eye(17.4, 14.5)}</g>` +
+    (dot ? `<circle cx="25.5" cy="6.5" r="${r}" fill="${dot}" stroke="#1f2022" stroke-width="1.5"/>` : '') +
     `</svg>`
   return 'data:image/svg+xml,' + encodeURIComponent(svg)
 }
