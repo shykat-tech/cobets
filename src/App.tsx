@@ -4,6 +4,7 @@ import { Avatar, nameOf } from './components/common'
 import { shortName } from './data/employees'
 import { phase } from './game/rules'
 import { GameProvider, useGame } from './game/firebaseStore'
+import { useFavicon } from './lib/favicon'
 import './app.css'
 import { Game } from './screens/Game'
 import { Login, LoginSplash } from './screens/Login'
@@ -30,6 +31,10 @@ function Shell() {
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
+  const live = g.activeRound && phase(g.activeRound, g.now)
+  // the logo and the tab icon react to the game: watching while bets are open, wide-eyed while someone is inside
+  const mood = !live ? 'idle' : live === 'lobby' ? 'glance' : g.activeRound!.trips.some((t) => !t.outAt) ? 'excited' : 'idle'
+  useFavicon(g.me ? mood : 'idle')
   const banner = !g.online && <div className="banner" role="status">You’re offline. Showing the last data we had; changes won’t save until you reconnect.</div>
   // While Firebase restores a saved sign-in (and looks up who you are), show a splash, not the login page.
   if (g.authStatus === 'starting' || g.authStatus === 'checking')
@@ -46,9 +51,6 @@ function Shell() {
         <Login />
       </>
     )
-  const live = g.activeRound && phase(g.activeRound, g.now)
-  // the logo reacts to the game: watching while bets are open, wide-eyed while someone is inside
-  const mood = !live ? 'idle' : live === 'lobby' ? 'glance' : g.activeRound!.trips.some((t) => !t.outAt) ? 'excited' : 'idle'
   return (
     <div className="shell">
       {banner}
