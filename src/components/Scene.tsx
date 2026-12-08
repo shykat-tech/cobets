@@ -35,7 +35,14 @@ const AV_EYES: [number, number, number, number, number][][] = [
   [[16, 22, 6, 7, 0], [28, 21, 6, 7, 0]], // round, surprised
   [[18, 23, 4, 10, 4], [29, 23, 9, 3.5, 6]], // winking
 ]
-export function MiniBall({ seed, size }: { seed: string; size: number }) {
+export function MiniBall({ seed, size, unknown }: { seed: string; size: number; unknown?: boolean }) {
+  if (unknown)
+    return (
+      <svg className="miniball" width={size} height={size} viewBox="0 0 48 48" aria-hidden style={{ display: 'block', flex: 'none' }}>
+        <circle className="miniball-body" cx={24} cy={24} r={23.25} />
+        <text x={24} y={25} textAnchor="middle" dominantBaseline="central" fill="#fff" fontFamily="Poppins, sans-serif" fontWeight={800} fontSize={24}>?</text>
+      </svg>
+    )
   const h = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
   const eyes = AV_EYES[(h >>> 3) % AV_EYES.length]
   return (

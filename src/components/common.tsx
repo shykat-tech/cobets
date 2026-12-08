@@ -5,13 +5,13 @@ import { MiniBall } from './Scene'
 import { useGame } from '../game/firebaseStore'
 
 /** A person's face: their Google photo once they've signed in to CObets, a coloured mini ball until then. */
-/** `live` adds a green dot on the avatar's top-right edge: this person has signed in to CObets. */
+/** `live` adds a green dot on the avatar's top-right edge: this person has a bet in the round that's running. */
 export function Avatar({ id, size = 40, live }: { id: string; size?: number; live?: boolean }) {
   if (live)
     return (
       <span className="av-wrap" style={{ width: size, height: size, ['--dot' as string]: Math.max(10, Math.round(size * 0.22)) + 'px' }}>
         <Avatar id={id} size={size} />
-        <i className="av-live" title="Signed in to CObets" />
+        <i className="av-live" title="Betting in this round" />
       </span>
     )
   if (id === 'nobody')
@@ -24,7 +24,8 @@ export function Avatar({ id, size = 40, live }: { id: string; size?: number; liv
 }
 
 function PersonAvatar({ id, size }: { id: string; size: number }) {
-  const photo = useGame().players[id]?.photoURL
+  const player = useGame().players[id]
+  const photo = player?.photoURL
   const [broken, setBroken] = useState<string | null>(null)
   if (photo && broken !== photo)
     return (
@@ -32,7 +33,8 @@ function PersonAvatar({ id, size }: { id: string; size: number }) {
         <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setBroken(photo)} />
       </span>
     )
-  return <MiniBall seed={id} size={size} />
+  // signed in but no usable photo: a ball with a "?"; never signed in: the plain ball with eyes
+  return <MiniBall seed={id} size={size} unknown={!!player} />
 }
 
 /** The CObets mark: a washroom door in outline, drawn in the current text colour. */
@@ -134,6 +136,26 @@ export function Hero({ kicker, title, children, art, className = '', artWidth }:
 }
 
 /** Empty state: a small ball and one line. */
+/**
+ * The CObets wordmark: "C", the ball as the "O", then "bets". `d` is the ball's drawn diameter and equals the letters'
+ * cap height (Poppins caps are 0.7em, so font-size = d / 0.7); the ball sits on the baseline like a real O.
+ * The ball fills 70% of its SVG box, so it overflows a d×d holder whose bottom edge is the O's baseline.
+ */
+export function Logo({ d = 26, mood = 'idle' }: { d?: number; mood?: BallState }) {
+  const box = d / 0.7
+  const pad = (box - d) / 2
+  const gap = d * 0.07
+  return (
+    <span className="logo" style={{ fontSize: d / 0.7 }} aria-label="CObets" role="img">
+      <span aria-hidden>C</span>
+      <span className="logo-o" style={{ width: d, height: d, margin: `0 ${gap}px` }}>
+        <Ball size={box} state={mood} style={{ position: 'absolute', left: -pad, top: -pad }} />
+      </span>
+      <span aria-hidden>bets</span>
+    </span>
+  )
+}
+
 export function Empty({ children, state = 'idle' }: { children: ReactNode; state?: BallState }) {
   return (
     <div className="empty-fig">

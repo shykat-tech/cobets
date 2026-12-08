@@ -5,7 +5,7 @@ import { Coin, Confetti } from '../components/Scene'
 import { EMPLOYEES, shortName } from '../data/employees'
 import { clock, firstTrip, mins, phase, settle, signedTaka, taka, timeOf } from '../game/rules'
 import { useGame } from '../game/firebaseStore'
-import { hasJoined, WASHROOMS, wrName } from '../game/labels'
+import { WASHROOMS, wrName } from '../game/labels'
 import type { Round, Washroom } from '../game/types'
 import { Doors } from './Doors'
 
@@ -335,7 +335,7 @@ function BetSlip({ round }: { round: Round }) {
         )}
         {targets.map((e) => (
           <button key={e.id} className={'pcard' + (pick === e.id ? ' sel' : '')} onClick={() => setPick(e.id)} title={e.name} aria-pressed={pick === e.id}>
-            <Avatar id={e.id} size={44} live={hasJoined(g.players, e.id)} />
+            <Avatar id={e.id} size={44} />
             <span>{shortName(e.name)}</span>
           </button>
         ))}

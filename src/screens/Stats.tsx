@@ -142,10 +142,14 @@ export function Players() {
   const [show, setShow] = useState<Show>('all')
   const joined = EMPLOYEES.filter((e) => hasJoined(g.players, e.id)).length
   const left = EMPLOYEES.length - joined
-  // signed-in people first, then everyone else; each group keeps the directory's order
+  // green dot: has a bet in the round that's running now (a photo already shows who has signed in)
+  const round = g.activeRound
+  const betting = new Set(round ? g.bets.filter((b) => b.roundId === round.id).map((b) => b.userId) : [])
+  // people betting now first, then signed-in people, then everyone else; each group keeps the directory's order
+  const rank = (id: string) => (betting.has(id) ? 2 : hasJoined(g.players, id) ? 1 : 0)
   const list = EMPLOYEES.filter((e) => e.name.toLowerCase().includes(q.toLowerCase()))
     .filter((e) => show === 'all' || (show === 'in') === hasJoined(g.players, e.id))
-    .sort((a, b) => Number(hasJoined(g.players, b.id)) - Number(hasJoined(g.players, a.id)))
+    .sort((a, b) => rank(b.id) - rank(a.id))
   const tabs: [Show, string, number][] = [['all', 'Everyone', EMPLOYEES.length], ['in', 'Signed in', joined], ['out', 'Not yet', left]]
   return (
     <>
@@ -155,7 +159,11 @@ export function Players() {
       </div>
       <Hero title="Anyone can be bet on" art={<Ball size={170} state="wink" />} artWidth={280}>
         <p className="muted">Every teammate is fair game, signed in or not.</p>
-        <p className="small muted legend"><i className="legend-dot" aria-hidden /> Signed in to CObets</p>
+        {round && (
+          <p className="small muted legend">
+            <i className="legend-dot" aria-hidden /> Betting in this round · {betting.size}
+          </p>
+        )}
       </Hero>
       <div className="card stack">
         <div className="dir-bar">
@@ -170,7 +178,7 @@ export function Players() {
         </div>
         <div className="dir">
           {list.map((e) => {
-            const on = hasJoined(g.players, e.id)
+            const on = betting.has(e.id)
             const t = trips[e.id]
             return (
               <div key={e.id} className="dcard">
@@ -178,7 +186,7 @@ export function Players() {
                 <b>{e.name}{e.id === g.me && <span className="muted"> (you)</span>}</b>
                 <span className="muted small">{e.role}</span>
                 {t && <span className="small dim mono">{t.n} trip{t.n === 1 ? '' : 's'} · avg {mins(t.sum / t.n)}</span>}
-                {!on && <span className="sr-only">Not signed in yet</span>}
+                {on && <span className="sr-only">Betting in this round</span>}
               </div>
             )
           })}
@@ -202,7 +210,7 @@ export function History() {
         <section className="hero">
           <Ball className="scene-ball" size={220} state={done.length ? 'glance' : 'sleep'} />
         </section>
-        <div className="card hist-list">
+        <div className={'card hist-list' + (done.length ? '' : ' is-empty')}>
           {done.length ? (
             done.map((r) => {
               const s = settle(r, g.bets, g.now)

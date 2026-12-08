@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Ball, type BallState } from '../components/Ball'
-import { PersonPicker, Who } from '../components/common'
+import { Logo, PersonPicker, Who } from '../components/common'
 import { EMPLOYEES } from '../data/employees'
 import { useGame } from '../game/firebaseStore'
 import { firebaseConfigured, OFFICE_DOMAIN } from '../lib/firebase'
@@ -10,8 +10,7 @@ export function LoginSplash() {
   return (
     <div className="lp" role="status" aria-label="Loading">
       <div className="lp-splash">
-        <Ball state="think" size={120} />
-        <span className="brand">CObets</span>
+        <span className="brand"><Logo d={44} mood="think" /></span>
         <p className="lp-fine" style={{ color: 'var(--mute)' }}>Checking who’s at the door…</p>
       </div>
     </div>
@@ -22,7 +21,7 @@ export function LoginSplash() {
 function BallScene({ state, showreel }: { state?: BallState; showreel?: boolean }) {
   return (
     <div className="lp-scene" aria-hidden>
-      <span className="brand"><Ball size={26} state="idle" /> CObets</span>
+      <span className="brand"><Logo d={20} /></span>
       <Ball className="lp-ball" size={320} state={state} showreel={showreel} />
     </div>
   )
