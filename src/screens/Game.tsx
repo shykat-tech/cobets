@@ -3,6 +3,7 @@ import { Avatar, nameOf, PersonPicker, Who } from '../components/common'
 import { EMPLOYEES, shortName } from '../data/employees'
 import { clock, firstTrip, mins, phase, settle, signedTaka, taka, timeOf } from '../game/rules'
 import { useGame } from '../game/firebaseStore'
+import { canBeBetOn, WASHROOMS, wrName } from '../game/labels'
 import type { Round, Washroom } from '../game/types'
 import { Doors } from './Doors'
 
@@ -30,6 +31,19 @@ export function Game() {
 }
 
 /* ---------- open a round ---------- */
+const JOIN_OPTS = [
+  { v: 5, emoji: '⚡', label: 'Quick' },
+  { v: 10, emoji: '🙂', label: 'Normal' },
+  { v: 15, emoji: '🐢', label: 'Relaxed' },
+]
+const PLAY_OPTS = [
+  { v: 15, emoji: '🏃', label: 'Sprint' },
+  { v: 30, emoji: '⏳', label: 'Standard' },
+  { v: 60, emoji: '☕', label: 'Long haul' },
+  { v: 120, emoji: '🧘', label: 'Marathon' },
+]
+const dur = (v: number) => (v < 60 ? `${v} min` : `${v / 60} hr`)
+
 function OpenRound() {
   const g = useGame()
   const [join, setJoin] = useState(10)
@@ -38,52 +52,83 @@ function OpenRound() {
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const playing = EMPLOYEES.filter((e) => g.players[e.id]?.optedIn).length
+  // a watcher has to use the app to record trips, so offer people who have signed in at least once
+  const watchers = EMPLOYEES.filter((e) => g.players[e.id])
+  const random = () => {
+    const pool = watchers.filter((e) => e.id !== ref)
+    if (pool.length) setRef(pool[Math.floor(Math.random() * pool.length)].id)
+  }
   const open = async () => {
     if (!ref) return
     setBusy(true)
     setErr(await g.openRound({ joinMin: join, playMin: play, refereeId: ref }))
     setBusy(false)
   }
+  const refEmp = EMPLOYEES.find((e) => e.id === ref)
   return (
-    <div className="card stack">
-      <div>
-        <h2>Open a new round</h2>
-        <p className="muted small">Everyone gets a join window to place bets. Then the watcher tracks both washrooms until the first person comes out.</p>
+    <div className="card stack open-round">
+      <div className="or-head">
+        <span className="or-emoji" aria-hidden>🎲</span>
+        <div>
+          <h2>Start a new round</h2>
+          <p className="muted small">Bets open → the watcher guards the doors → the first person in decides it.</p>
+        </div>
       </div>
-      <label className="field">
-        Join window (betting open)
-        <Seg value={join} set={setJoin} opts={[5, 10, 15]} fmt={(v) => `${v} min`} />
-      </label>
-      <label className="field">
-        Playing time (someone must go in within)
-        <Seg value={play} set={setPlay} opts={[15, 30, 60, 120]} fmt={(v) => (v < 60 ? `${v} min` : `${v / 60} hr`)} />
-      </label>
-      <div className="field">
-        <span>Watcher (referee, can’t bet this round)</span>
-        <button className="btn block picker-btn" onClick={() => setPicking(true)}>
-          {ref ? <Who id={ref} me={g.me} size={28} /> : <span className="muted">Choose who watches the doors</span>}
-        </button>
-      </div>
+
+      <section className="or-sec">
+        <h3 className="or-step"><i>1</i> How long can people bet?</h3>
+        <Tiles value={join} set={setJoin} opts={JOIN_OPTS} />
+      </section>
+
+      <section className="or-sec">
+        <h3 className="or-step"><i>2</i> How long do we wait for someone to go?</h3>
+        <Tiles value={play} set={setPlay} opts={PLAY_OPTS} />
+      </section>
+
+      <section className="or-sec">
+        <h3 className="or-step"><i>3</i> Who guards the doors?</h3>
+        <div className="watch-row">
+          <button type="button" className={'watch-card' + (ref ? ' set' : '')} onClick={() => setPicking(true)}>
+            {ref ? (
+              <>
+                <Avatar id={ref} size={52} />
+                <span className="watch-txt">
+                  <b>{nameOf(ref)}{ref === g.me && <span className="muted"> (you)</span>}</b>
+                  <span className="small muted">{refEmp?.role} · 👀 watches, can’t bet</span>
+                </span>
+                <span className="small gold watch-change">Change</span>
+              </>
+            ) : (
+              <>
+                <span className="watch-ph" aria-hidden>👀</span>
+                <span className="watch-txt">
+                  <b>Choose a watcher</b>
+                  <span className="small muted">They record who goes in and out. They can’t bet this round.</span>
+                </span>
+              </>
+            )}
+          </button>
+          <button type="button" className="btn dice" onClick={random} disabled={!watchers.length} title="Pick a random watcher">
+            🎲 <span className="hide-sm">Random</span>
+          </button>
+        </div>
+      </section>
+
       <div className="timeline small muted">
         <span>Now</span>
-        <span className="tl-bar"><i style={{ flex: join }}>Betting</i><b style={{ flex: play }}>Watching</b></span>
-        <span>+{join + play} min</span>
+        <span className="tl-bar"><i style={{ flex: join }}>🎟 Betting</i><b style={{ flex: play }}>👀 Watching</b></span>
+        <span>+{dur(join + play)}</span>
       </div>
-      <button className="btn gold block" disabled={!ref || playing < 2 || busy} onClick={open}>
-        Open round
+      <button className="btn gold block big-cta" disabled={!ref || busy} onClick={open}>
+        🚀 Open round
       </button>
-      {!ref && playing >= 2 && <p className="small muted">Choose a watcher to open the round.</p>}
-      {playing < 2 && (
-        <p className="small neg">
-          {playing} of 2 players so far. Signing in isn’t enough: at least 2 people need to turn on “in the game” on
-          the <a href="#players" style={{ color: 'inherit' }}>Players tab</a>.
-        </p>
-      )}
+      {!ref && <p className="small muted" style={{ textAlign: 'center' }}>Pick a watcher to start.</p>}
       {err && <p className="small neg">{err}</p>}
       {picking && (
         <PersonPicker
-          title="Who will watch the washrooms?"
+          title="Who will guard the doors?"
+          people={watchers}
+          extra={<p className="small muted" style={{ padding: '4px 12px 8px' }}>Only people who have signed in to CObets can be the watcher.</p>}
           onClose={() => setPicking(false)}
           onPick={(id) => { setRef(id); setPicking(false) }}
         />
@@ -92,12 +137,14 @@ function OpenRound() {
   )
 }
 
-function Seg<T extends number | string>({ value, set, opts, fmt }: { value: T; set: (v: T) => void; opts: T[]; fmt: (v: T) => string }) {
+function Tiles({ value, set, opts }: { value: number; set: (v: number) => void; opts: { v: number; emoji: string; label: string }[] }) {
   return (
-    <div className="seg">
+    <div className="tiles">
       {opts.map((o) => (
-        <button key={String(o)} type="button" aria-pressed={o === value} onClick={() => set(o)}>
-          {fmt(o)}
+        <button key={o.v} type="button" className="tile" aria-pressed={o.v === value} onClick={() => set(o.v)}>
+          <span className="t-emoji" aria-hidden>{o.emoji}</span>
+          <b>{dur(o.v)}</b>
+          <span>{o.label}</span>
         </button>
       ))}
     </div>
@@ -118,9 +165,9 @@ function RoundBar({ round }: { round: Round }) {
   const pot = g.bets.filter((b) => b.roundId === round.id).reduce((a, b) => a + b.stake, 0)
   const ft = firstTrip(round)
   const steps = [
-    { k: 'lobby', label: 'Betting' },
-    { k: 'live', label: 'Watching' },
-    { k: 'settled', label: 'Result' },
+    { k: 'lobby', label: '🎟 Betting' },
+    { k: 'live', label: '👀 Watching' },
+    { k: 'settled', label: '🏆 Result' },
   ]
   const idx = steps.findIndex((s) => s.k === ph)
   let big = '', sub = ''
@@ -170,7 +217,7 @@ function Side({ round }: { round: Round }) {
         <span className="badge gold">You’re the watcher</span>
         <h2>Keep an eye on both doors</h2>
         <ol className="muted small steps-list">
-          <li>When a player walks into a washroom, tap <b>Someone went in</b> on that door and pick them.</li>
+          <li>When someone walks into a washroom, tap <b>Someone went in</b> on that door (left or right) and pick them.</li>
           <li>When they walk out, tap <b>Came out</b>. Time is recorded to the second.</li>
           <li>The first person in decides the round. Others are still timed for the stats.</li>
         </ol>
@@ -184,7 +231,7 @@ function Side({ round }: { round: Round }) {
       {mine ? (
         <>
           <h3>Your bet</h3>
-          <Who id={mine.pick} sub={mine.pick === 'nobody' ? 'Nobody goes in time' : `${mins(mine.minutes)} · ${mine.washroom ? 'Washroom ' + mine.washroom : 'any washroom'}`} />
+          <Who id={mine.pick} sub={mine.pick === 'nobody' ? 'Nobody goes in time' : `${mins(mine.minutes)} · ${mine.washroom ? wrName(mine.washroom) + ' door' : 'any door'}`} />
           <p className="row between"><span className="muted">Stake</span><b className="mono gold">{taka(mine.stake)}</b></p>
         </>
       ) : (
@@ -205,7 +252,10 @@ function BetSlip({ round }: { round: Round }) {
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const targets = useMemo(
-    () => EMPLOYEES.filter((e) => g.players[e.id]?.optedIn && e.id !== g.me && e.id !== round.refereeId && e.name.toLowerCase().includes(q.toLowerCase())),
+    () =>
+      EMPLOYEES.filter(
+        (e) => canBeBetOn(g.players, e.id) && e.id !== g.me && e.id !== round.refereeId && e.name.toLowerCase().includes(q.toLowerCase()),
+      ),
     [g.players, g.me, round.refereeId, q],
   )
   const submit = async () => {
@@ -220,11 +270,11 @@ function BetSlip({ round }: { round: Round }) {
   return (
     <div className="card stack slip">
       <div className="row between">
-        <h2>Your bet slip</h2>
+        <h2>🎟 Your bet slip</h2>
         {mine && <span className="badge go">Bet placed</span>}
       </div>
       <div className="field">
-        <span>1. Who goes first?</span>
+        <h3 className="or-step"><i>1</i> Who goes first?</h3>
         <input className="input" placeholder="Search employee" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="pick-grid">
           {!q && (
@@ -243,23 +293,36 @@ function BetSlip({ round }: { round: Round }) {
       </div>
       {pick !== 'nobody' && (
         <>
-          <label className="field">
-            2. How long will they stay?
+          <div className="field">
+            <h3 className="or-step"><i>2</i> How long will they stay?</h3>
             <div className="stepper">
               <button type="button" className="btn" onClick={() => setMinutes((m) => Math.max(0.5, +(m - 0.5).toFixed(1)))} aria-label="Less">−</button>
               <input className="input mono" type="number" step="0.5" min="0.5" max="90" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
               <span className="muted">min</span>
               <button type="button" className="btn" onClick={() => setMinutes((m) => Math.min(90, +(m + 0.5).toFixed(1)))} aria-label="More">+</button>
             </div>
-          </label>
-          <label className="field">
-            3. Which washroom? <span className="dim small" style={{ fontWeight: 500 }}>Right guess = 1.5× share</span>
-            <Seg value={wr ?? 0} set={(v) => setWr(v ? (v as Washroom) : null)} opts={[0, 1, 2]} fmt={(v) => (v ? `Washroom ${v}` : 'Skip')} />
-          </label>
+          </div>
+          <div className="field">
+            <h3 className="or-step">
+              <i>3</i> Which door? <span className="badge gold">Guess the correct door = 1.5× share</span>
+            </h3>
+            <div className="wr-picks">
+              {WASHROOMS.map((w) => (
+                <button key={w.n} type="button" className="wr-pick" aria-pressed={wr === w.n} onClick={() => setWr(w.n)}>
+                  <img src={w.img} alt="" />
+                  <b>{w.name}</b>
+                </button>
+              ))}
+              <button type="button" className="wr-pick none" aria-pressed={wr === null} onClick={() => setWr(null)}>
+                <span className="wr-shrug" aria-hidden>🤷</span>
+                <b>Not sure</b>
+              </button>
+            </div>
+          </div>
         </>
       )}
       <div className="field">
-        <span>{pick === 'nobody' ? '2.' : '4.'} Stake</span>
+        <h3 className="or-step"><i>{pick === 'nobody' ? 2 : 4}</i> How much? 💰</h3>
         <div className="row">
           {[10, 20, 50, 100].map((s) => (
             <button key={s} type="button" className="chip" aria-pressed={stake === s} onClick={() => setStake(s)}>৳{s}</button>
@@ -267,7 +330,7 @@ function BetSlip({ round }: { round: Round }) {
           <input className="input mono" style={{ width: 110 }} type="number" min="5" step="5" value={stake} onChange={(e) => setStake(Number(e.target.value))} aria-label="Custom stake" />
         </div>
       </div>
-      <button className="btn gold block" onClick={submit} disabled={busy}>
+      <button className="btn gold block big-cta" onClick={submit} disabled={busy}>
         {pick ? `${mine ? 'Update' : 'Bet'} ${taka(stake)} on ${pick === 'nobody' ? 'Nobody' : shortName(nameOf(pick))}` : 'Place bet'}
       </button>
       {msg && <p className={'small ' + (msg.bad ? 'neg' : 'pos')}>{msg.t}</p>}
@@ -290,7 +353,7 @@ function BetsTable({ round, result }: { round: Round; result?: boolean }) {
         <div style={{ overflowX: 'auto' }}>
           <table>
             <thead>
-              <tr><th>Bettor</th><th>Picked</th><th className="n hide-sm">Time</th><th className="n hide-sm">Washroom</th><th className="n">Stake</th>{result && <th className="n">Result</th>}</tr>
+              <tr><th>Bettor</th><th>Picked</th><th className="n hide-sm">Time</th><th className="n hide-sm">Door</th><th className="n">Stake</th>{result && <th className="n">Result</th>}</tr>
             </thead>
             <tbody>
               {rows.map((b) => (
@@ -298,7 +361,7 @@ function BetsTable({ round, result }: { round: Round; result?: boolean }) {
                   <td><Who id={b.userId} me={g.me} size={30} short /></td>
                   <td>{b.pick === 'nobody' ? 'Nobody' : shortName(nameOf(b.pick))}</td>
                   <td className="n mono hide-sm">{b.pick === 'nobody' ? '—' : mins(b.minutes)}</td>
-                  <td className="n hide-sm">{b.washroom ?? '—'}</td>
+                  <td className="n hide-sm">{b.washroom ? wrName(b.washroom) : '—'}</td>
                   <td className="n mono">{taka(b.stake)}</td>
                   {result && (
                     <td className={'n mono ' + (s.net[b.id] > 0.5 ? 'pos' : s.net[b.id] < -0.5 ? 'neg' : '')}>
@@ -331,7 +394,7 @@ function Result({ round }: { round: Round }) {
           <div>
             <h1>{o.who === 'nobody' ? 'Nobody went!' : `${nameOf(o.who)} went first`}</h1>
             {o.who !== 'nobody' && (
-              <p className="muted">Stayed <b className="mono" style={{ color: 'var(--ink)' }}>{mins(o.minutes)}</b> in Washroom {o.washroom}</p>
+              <p className="muted">Stayed <b className="mono" style={{ color: 'var(--ink)' }}>{mins(o.minutes)}</b> behind the {wrName(o.washroom).toLowerCase()} door</p>
             )}
           </div>
         </div>

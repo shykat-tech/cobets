@@ -33,7 +33,7 @@ export interface Bet {
 }
 
 export interface PlayerPrefs {
-  optedIn: boolean // others may bet on me
+  optedIn: boolean // others may bet on me (default true; false = sitting out)
   photoURL?: string // Google profile photo, saved at sign-in
 }
 

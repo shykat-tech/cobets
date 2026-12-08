@@ -32,7 +32,7 @@ const CANCELLED = 'round4'
 
 let env: RulesTestEnvironment
 
-// alice, bob, carol: players. dave: watcher of every seeded round. eve: member who isn't opted in.
+// alice, bob, carol: players. dave: watcher of every seeded round. eve: member who is sitting out (optedIn false).
 const PEOPLE = ['alice', 'bob', 'carol', 'dave', 'eve']
 const email = (id: string) => `${id}@co.design`
 
@@ -319,9 +319,10 @@ describe('bets', () => {
     await assertFails(setDoc(doc(db, 'bets', 'whatever'), bet('alice')))
   })
 
-  test('only opted-in players can be picked', async () => {
-    await assertFails(place(as('alice'), 'alice', { pick: 'eve' }))
-    await assertFails(place(as('alice'), 'alice', { pick: 'not-an-employee' }))
+  test('anyone in the office can be picked, except people sitting out', async () => {
+    await assertFails(place(as('alice'), 'alice', { pick: 'eve' })) // eve switched it off
+    await assertSucceeds(place(as('alice'), 'alice', { pick: 'never-signed-in' })) // no players doc yet
+    await assertFails(place(as('alice'), 'alice', { pick: 'Not An Id' }))
   })
 
   test('stake must be ৳5–10,000', async () => {

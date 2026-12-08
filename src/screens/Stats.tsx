@@ -3,6 +3,7 @@ import { Avatar, nameOf, Who } from '../components/common'
 import { EMPLOYEES, shortName } from '../data/employees'
 import { dateOf, mins, phase, settle, signedTaka, taka, timeOf } from '../game/rules'
 import { useGame } from '../game/firebaseStore'
+import { canBeBetOn, wrName } from '../game/labels'
 
 function useAggregates() {
   const g = useGame()
@@ -101,9 +102,9 @@ export function Players() {
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const meOn = !!(g.me && g.players[g.me]?.optedIn)
+  const meOn = !!g.me && canBeBetOn(g.players, g.me)
   const list = EMPLOYEES.filter((e) => e.name.toLowerCase().includes(q.toLowerCase()))
-  const count = EMPLOYEES.filter((e) => g.players[e.id]?.optedIn).length
+  const count = EMPLOYEES.filter((e) => canBeBetOn(g.players, e.id)).length
   return (
     <div className="stack">
       <div className="row between">
@@ -115,8 +116,12 @@ export function Players() {
       </div>
       <div className="card optin row between">
         <div>
-          <h3>{meOn ? 'You’re in the game' : 'You’re not in the game yet'}</h3>
-          <p className="muted small">{meOn ? 'Colleagues can bet on your washroom trips. Turn it off any time.' : 'Turn this on to let colleagues bet on your trips. You can still bet either way.'}</p>
+          <h3>{meOn ? '🎯 You’re in the game' : '🙈 You’re sitting out'}</h3>
+          <p className="muted small">
+            {meOn
+              ? 'Everyone in the office can be bet on by default. Switch this off if you’d rather sit out; you can still place bets.'
+              : 'Nobody can bet on your trips right now. Switch this on to join in again.'}
+          </p>
           {err && <p className="small neg">{err}</p>}
         </div>
         <button
@@ -135,14 +140,14 @@ export function Players() {
       </div>
       <div className="dir">
         {list.map((e) => {
-          const on = !!g.players[e.id]?.optedIn
+          const on = canBeBetOn(g.players, e.id)
           const t = trips[e.id]
           return (
             <div key={e.id} className={'dcard' + (on ? '' : ' off')}>
               <Avatar id={e.id} size={84} />
               <b>{e.name}{e.id === g.me && <span className="muted"> (you)</span>}</b>
               <span className="muted small">{e.role}</span>
-              <span className={'badge ' + (on ? 'go' : '')}>{on ? 'Playing' : 'Not playing'}</span>
+              <span className={'badge ' + (on ? 'go' : '')}>{on ? 'In the game' : 'Sitting out'}</span>
               {t && <span className="small dim mono">{t.n} trips · avg {mins(t.sum / t.n)}</span>}
             </div>
           )
@@ -170,7 +175,7 @@ export function History() {
                 return (
                   <tr key={r.id}>
                     <td className="mono small">{dateOf(r.createdAt)}, {timeOf(r.createdAt)}</td>
-                    <td>{r.cancelled ? <span className="badge">Cancelled</span> : o?.who === 'nobody' ? 'Nobody went' : <Who id={o!.who} size={28} sub={`${mins(o!.minutes)} · Washroom ${o!.washroom}`} />}</td>
+                    <td>{r.cancelled ? <span className="badge">Cancelled</span> : o?.who === 'nobody' ? 'Nobody went' : <Who id={o!.who} size={28} sub={`${mins(o!.minutes)} · ${wrName(o!.washroom)} door`} />}</td>
                     <td className="n mono gold">{taka(s.pot)}</td>
                     <td className="hide-sm">{shortName(nameOf(r.refereeId))}</td>
                     <td>{r.cancelled ? '—' : s.refunded ? 'Refunded' : top ? <>{shortName(nameOf(top.userId))} <span className="pos mono">{signedTaka(s.net[top.id])}</span></> : '—'}</td>

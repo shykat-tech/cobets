@@ -245,7 +245,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           const p: Record<string, PlayerPrefs> = {}
           s.forEach((d) => {
             const x = d.data()
-            p[d.id] = { optedIn: x.optedIn === true, ...(typeof x.photoURL === 'string' ? { photoURL: x.photoURL } : {}) }
+            p[d.id] = { optedIn: x.optedIn !== false, ...(typeof x.photoURL === 'string' ? { photoURL: x.photoURL } : {}) }
           })
           setPlayers(p)
           done('players')

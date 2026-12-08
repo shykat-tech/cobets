@@ -160,10 +160,13 @@ service cloud.firestore {
           && r.refereeId != b.userId
           && b.pick is string
           && b.pick != b.userId
-          // only opted-in players can be picked (or 'nobody', which carries no time or washroom guess)
+          // anyone in the office can be picked unless they switched "sitting out" on (optedIn == false);
+          // 'nobody' carries no time or washroom guess
           && (b.pick == 'nobody'
             ? (b.minutes == 0 && b.washroom == null)
-            : (get(/databases/$(database)/documents/players/$(b.pick)).data.get('optedIn', false) == true
+            : (validEmployeeId(b.pick)
+              && (!exists(/databases/$(database)/documents/players/$(b.pick))
+                || get(/databases/$(database)/documents/players/$(b.pick)).data.get('optedIn', true) != false)
               && b.minutes is number && b.minutes > 0 && b.minutes <= 90
               && (b.washroom == null || b.washroom in [1, 2])))
           && b.stake is number
